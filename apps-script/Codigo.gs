@@ -23,16 +23,42 @@ var CONFIG = {
   HOJA_HISTORIAL: 'Historial',
   HOJA_ACCESOS: 'Accesos',          // códigos de acceso de técnicos y supervisores
   HORAS_SESION: 6,                  // la sesión se renueva sola mientras se use
-  ZONA_HORARIA: 'America/El_Salvador'
+  ZONA_HORARIA: 'America/El_Salvador',
+  ESQUEMA: '2'                      // versión de columnas (sube cuando se agregan columnas)
 };
 
+/**
+ * SEDES DE IMAGENOLOGÍA
+ * En Imagenología Central (Fase 2) SOLO se reciben los estudios de estos equipos:
+ *   · Resonancia Magnética GE ARTIST
+ *   · SIEMENS LUMINOS
+ * EXCEPCIÓN: el "SIEMENS LUMINOS DRF MAX" está en Fase 1 (siempre).
+ * Todo lo demás se atiende en Imagenología Fase 1.
+ * Si cambia el nombre con que el Excel trae el equipo, se ajusta aquí y en Comun.html.
+ */
+var SEDES = { F1: 'Imagenología Fase 1', CENTRAL: 'Imagenología Central (Fase 2)' };
+var EQUIPOS_CENTRAL = /ARTIST|LUMINOS/;
+var EQUIPOS_SIEMPRE_F1 = /DRF\W*MAX/;   // Siemens Luminos DRF MAX → Fase 1
+
 // Orden de columnas de la agenda. NO cambiar el orden sin migrar las hojas.
-var ENCABEZADOS = [
+var ENCABEZADOS_BASE = [
   'ID', 'Expediente', 'Paciente', 'Ubicación', 'Estudio', 'Equipo', 'Modalidad',
   'Fecha cita', 'Hora cita', 'Médico solicitante', 'Estado', 'Motivo', 'Comentario',
   'Técnico', 'Registrado', 'Cargado'
 ];
-var ENCABEZADOS_HISTORIAL = ENCABEZADOS.concat(['Turno cerrado']);
+// Columnas nuevas (v2): sede y traslados. Van AL FINAL para no mover las anteriores.
+var ENCABEZADOS_EXTRA = [
+  'Sede', 'Sede actual', 'Traslado de', 'Traslado a', 'Área destino', 'Motivo traslado',
+  'Justificación traslado', 'Trasladado por', 'Hora traslado', 'Recibido por', 'Hora recibido'
+];
+var X = {
+  SEDE: 0, SEDE_ACTUAL: 1, TR_DE: 2, TR_A: 3, TR_AREA: 4, TR_MOTIVO: 5,
+  TR_JUST: 6, TR_POR: 7, TR_HORA: 8, TR_RECIBIDO: 9, TR_RECIBIDO_HORA: 10
+};
+var ENCABEZADOS = ENCABEZADOS_BASE.concat(ENCABEZADOS_EXTRA);
+var ENCABEZADOS_HISTORIAL = ENCABEZADOS_BASE.concat(['Turno cerrado']).concat(ENCABEZADOS_EXTRA);
+var INICIO_EXTRA_AGENDA = ENCABEZADOS_BASE.length;          // 16 (base 0)
+var INICIO_EXTRA_HISTORIAL = ENCABEZADOS_BASE.length + 1;   // 17 (base 0)
 
 // Índices (base 0) de cada columna dentro de ENCABEZADOS.
 var C = {
@@ -91,15 +117,40 @@ function asegurarHojas_() {
     agenda = null;
   }
   if (!agenda) agenda = crearHoja_(ss, CONFIG.HOJA_AGENDA, ENCABEZADOS);
-  if (!ss.getSheetByName(CONFIG.HOJA_HISTORIAL)) crearHoja_(ss, CONFIG.HOJA_HISTORIAL, ENCABEZADOS_HISTORIAL);
+  var historial = ss.getSheetByName(CONFIG.HOJA_HISTORIAL);
+  if (!historial) historial = crearHoja_(ss, CONFIG.HOJA_HISTORIAL, ENCABEZADOS_HISTORIAL);
   if (!ss.getSheetByName(CONFIG.HOJA_ACCESOS)) {
     crearHoja_(ss, CONFIG.HOJA_ACCESOS, ENCABEZADOS_ACCESOS).getRange('A:A').setNumberFormat('@');
+  }
+  // Migración a columnas v2 (sede y traslados): se hace una sola vez y no borra nada.
+  var props = PropertiesService.getScriptProperties();
+  if (props.getProperty('ESQUEMA') !== CONFIG.ESQUEMA) {
+    asegurarEncabezados_(agenda, ENCABEZADOS);
+    asegurarEncabezados_(historial, ENCABEZADOS_HISTORIAL);
+    props.setProperty('ESQUEMA', CONFIG.ESQUEMA);
   }
   return agenda;
 }
 
+/** Agrega al final las columnas que falten (con su encabezado), sin tocar los datos. */
+function asegurarEncabezados_(hoja, encabezados) {
+  if (hoja.getMaxColumns() < encabezados.length) {
+    hoja.insertColumnsAfter(hoja.getMaxColumns(), encabezados.length - hoja.getMaxColumns());
+  }
+  var actuales = hoja.getRange(1, 1, 1, encabezados.length).getValues()[0];
+  var cambio = false;
+  for (var i = 0; i < encabezados.length; i++) {
+    if (!actuales[i]) { actuales[i] = encabezados[i]; cambio = true; }
+  }
+  if (cambio) {
+    hoja.getRange(1, 1, 1, encabezados.length).setValues([actuales])
+      .setBackground('#10567F').setFontColor('#FFFFFF').setFontWeight('bold');
+  }
+}
+
 function crearHoja_(ss, nombre, encabezados) {
   var hoja = ss.insertSheet(nombre);
+  if (hoja.getMaxColumns() < encabezados.length) hoja.insertColumnsAfter(hoja.getMaxColumns(), encabezados.length - hoja.getMaxColumns());
   hoja.getRange(1, 1, 1, encabezados.length).setValues([encabezados])
     .setBackground('#10567F').setFontColor('#FFFFFF').setFontWeight('bold');
   hoja.setFrozenRows(1);
@@ -154,11 +205,15 @@ function registrarAgenda(token, filas) {
       fila[C.MEDICO] = limpiar_(p.medico);
       fila[C.ESTADO] = ESTADOS.PENDIENTE;
       fila[C.CARGADO] = ahora;
+      var sede = sedeDe_(p.equipo, p.estudio);
+      fila[INICIO_EXTRA_AGENDA + X.SEDE] = sede;
+      fila[INICIO_EXTRA_AGENDA + X.SEDE_ACTUAL] = sede;
       nuevas.push(fila);
     });
 
     if (nuevas.length) hoja.getRange(hoja.getLastRow() + 1, 1, nuevas.length, ENCABEZADOS.length).setValues(nuevas);
-    var msg = 'Se cargaron ' + nuevas.length + ' pacientes a la agenda.';
+    var central = nuevas.filter(function (f) { return f[INICIO_EXTRA_AGENDA + X.SEDE] === 'CENTRAL'; }).length;
+    var msg = 'Se cargaron ' + nuevas.length + ' pacientes (' + (nuevas.length - central) + ' a Fase 1 y ' + central + ' a Central).';
     if (duplicados) msg += ' Se omitieron ' + duplicados + ' citas que ya estaban cargadas.';
     return { exito: true, mensaje: msg, insertados: nuevas.length, duplicados: duplicados };
   } catch (err) {
@@ -189,6 +244,14 @@ function detectarModalidad_(texto) {
   return 'OTROS';
 }
 
+/** Sede donde se realiza el estudio: Central solo para GE ARTIST y SIEMENS LUMINOS. */
+function sedeDe_(equipo, estudio) {
+  var t = quitarAcentos_(String(equipo || '') + ' ' + String(estudio || '')).toUpperCase();
+  return EQUIPOS_CENTRAL.test(t) && !EQUIPOS_SIEMPRE_F1.test(t) ? 'CENTRAL' : 'F1';
+}
+
+function sedeValida_(s) { return s === 'CENTRAL' || s === 'F1' ? s : ''; }
+
 // ─────────────────────────────────────────────────────────────────────────────
 //  CONSULTAS
 // ─────────────────────────────────────────────────────────────────────────────
@@ -202,11 +265,29 @@ function obtenerAgenda(token) {
 function agenda_() {
   return leerFilas_(hojaAgenda_(), ENCABEZADOS.length)
     .filter(function (f) { return f[C.ID]; })
-    .map(filaAObjeto_);
+    .map(function (f) { return filaAObjeto_(f, false); });
 }
 
-function filaAObjeto_(f) {
+/** Convierte una fila (de la agenda o del historial) en objeto. */
+function filaAObjeto_(f, esHistorial) {
+  var x0 = esHistorial ? INICIO_EXTRA_HISTORIAL : INICIO_EXTRA_AGENDA;
+  var ex = function (k) { return f.length > x0 + k ? f[x0 + k] : ''; };
+  // La sede se recalcula siempre con la regla actual de equipos (así se corrigen
+  // también las citas que ya estaban cargadas). Solo un traslado la cambia.
+  var sede = sedeDe_(f[C.EQUIPO], f[C.ESTUDIO]);
+  var trasladado = limpiar_(ex(X.TR_DE)) && sedeValida_(limpiar_(ex(X.TR_A)));
   return {
+    sede: sede,
+    sedeActual: trasladado ? sedeValida_(limpiar_(ex(X.TR_A))) : sede,
+    trDe: limpiar_(ex(X.TR_DE)),
+    trA: limpiar_(ex(X.TR_A)),
+    trArea: limpiar_(ex(X.TR_AREA)),
+    trMotivo: limpiar_(ex(X.TR_MOTIVO)),
+    trJust: limpiar_(ex(X.TR_JUST)),
+    trPor: limpiar_(ex(X.TR_POR)),
+    trHora: valorTexto_(ex(X.TR_HORA), 'yyyy-MM-dd HH:mm:ss'),
+    trRecibido: limpiar_(ex(X.TR_RECIBIDO)),
+    trRecibidoHora: valorTexto_(ex(X.TR_RECIBIDO_HORA), 'yyyy-MM-dd HH:mm:ss'),
     id: String(f[C.ID]),
     expediente: String(f[C.EXPEDIENTE]),
     paciente: String(f[C.PACIENTE]),
@@ -222,7 +303,7 @@ function filaAObjeto_(f) {
     comentario: String(f[C.COMENTARIO]),
     tecnico: String(f[C.TECNICO]),
     registrado: valorTexto_(f[C.REGISTRADO], 'yyyy-MM-dd HH:mm:ss'),
-    turno: f.length > C.TURNO_CERRADO ? valorTexto_(f[C.TURNO_CERRADO], 'yyyy-MM-dd HH:mm') : ''
+    turno: esHistorial ? valorTexto_(f[C.TURNO_CERRADO], 'yyyy-MM-dd HH:mm') : ''
   };
 }
 
@@ -277,6 +358,63 @@ function restaurarPaciente(token, id) {
   }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+//  TRASLADOS ENTRE SEDES (Fase 1 ⇄ Central)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Envía un paciente pendiente a la otra sede. La justificación es obligatoria.
+ * El aviso en vivo (alerta) lo maneja Firebase; aquí queda el registro oficial.
+ */
+function trasladarPaciente(token, id, destino, area, motivo, justificacion) {
+  var yo = sesion_(token);
+  destino = sedeValida_(destino);
+  motivo = limpiar_(motivo);
+  justificacion = limpiar_(justificacion);
+  if (!destino) return { exito: false, mensaje: 'Elige la sede de destino.' };
+  if (!motivo) return { exito: false, mensaje: 'Elige el motivo del traslado.' };
+  if (justificacion.length < 10) return { exito: false, mensaje: 'Escribe la justificación del traslado (mínimo 10 caracteres).' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var hoja = hojaAgenda_();
+    var fila = buscarFila_(hoja, id);
+    if (!fila) return { exito: false, mensaje: 'La cita ya no está en la agenda.' };
+    var f = hoja.getRange(fila, 1, 1, ENCABEZADOS.length).getValues()[0];
+    if (f[C.ESTADO] === ESTADOS.ASISTIO || f[C.ESTADO] === ESTADOS.AUSENTE) {
+      return { exito: false, mensaje: 'Este paciente ya fue registrado por ' + (f[C.TECNICO] || 'otro técnico') + '; ya no se puede trasladar.' };
+    }
+    var p = filaAObjeto_(f, false);
+    if (p.sedeActual === destino) return { exito: false, mensaje: 'El paciente ya está asignado a ' + SEDES[destino] + '.' };
+    var hora = fechaTexto_(new Date(), 'yyyy-MM-dd HH:mm:ss');
+    hoja.getRange(fila, INICIO_EXTRA_AGENDA + 1, 1, ENCABEZADOS_EXTRA.length).setValues([[
+      p.sede, destino, p.sedeActual, destino, limpiar_(area), motivo, justificacion, yo.nombre, hora, '', ''
+    ]]);
+    return { exito: true, de: p.sedeActual, a: destino, hora: hora, mensaje: 'Traslado registrado hacia ' + SEDES[destino] + '.' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** La sede que recibe confirma que el paciente llegó (apaga la alerta para todos). */
+function confirmarTraslado(token, id) {
+  var yo = sesion_(token);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var hoja = hojaAgenda_();
+    var fila = buscarFila_(hoja, id);
+    if (!fila) return { exito: false, mensaje: 'La cita ya no está en la agenda.' };
+    var col = INICIO_EXTRA_AGENDA + X.TR_RECIBIDO + 1;
+    var actual = hoja.getRange(fila, col, 1, 2).getValues()[0];
+    if (limpiar_(actual[0])) return { exito: true, yaRecibido: true, por: actual[0] };
+    hoja.getRange(fila, col, 1, 2).setValues([[yo.nombre, fechaTexto_(new Date(), 'yyyy-MM-dd HH:mm:ss')]]);
+    return { exito: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function buscarFila_(hoja, id) {
   var ultima = hoja.getLastRow();
   if (ultima < 2) return 0;
@@ -301,7 +439,11 @@ function cerrarTurno(token) {
     if (!filas.length) return { exito: false, mensaje: 'No hay pacientes en la agenda.' };
     var cierre = fechaTexto_(new Date(), 'yyyy-MM-dd HH:mm');
     var historial = ss.getSheetByName(CONFIG.HOJA_HISTORIAL);
-    var datos = filas.map(function (f) { return f.concat([cierre]); });
+    asegurarEncabezados_(historial, ENCABEZADOS_HISTORIAL);
+    // Historial = columnas base + "Turno cerrado" + columnas de sede/traslado.
+    var datos = filas.map(function (f) {
+      return f.slice(0, INICIO_EXTRA_AGENDA).concat([cierre]).concat(f.slice(INICIO_EXTRA_AGENDA, ENCABEZADOS.length));
+    });
     historial.getRange(historial.getLastRow() + 1, 1, datos.length, ENCABEZADOS_HISTORIAL.length).setValues(datos);
     hoja.getRange(2, 1, hoja.getLastRow() - 1, ENCABEZADOS.length).clearContent();
     var asistio = filas.filter(function (f) { return f[C.ESTADO] === ESTADOS.ASISTIO; }).length;
@@ -332,7 +474,7 @@ function obtenerDatosReporte(token, filtros) {
   var desde = filtros.desde || '0000-00-00', hasta = (filtros.hasta || '9999-99-99') + ' 99';
   return leerFilas_(hoja, ENCABEZADOS_HISTORIAL.length)
     .filter(function (f) { return f[C.ID]; })
-    .map(filaAObjeto_)
+    .map(function (f) { return filaAObjeto_(f, true); })
     .filter(function (p) { return p.turno >= desde && p.turno <= hasta; });
 }
 
@@ -411,6 +553,21 @@ function generarReporteExcel(token, filas, info) {
   r.getRange(filaMot + 1, 3, tablaMot.length - 1, 1).setNumberFormat('0.0%');
   estiloTabla_(r.getRange(filaMot, 1, tablaMot.length, 3), '#BE123C');
 
+  // Por sede (Fase 1 / Central) y traslados
+  var tablaSede = [['Sede', 'Citas', 'Asistieron', 'No asistieron', 'Pendientes', 'Recibidos por traslado']];
+  ['F1', 'CENTRAL'].forEach(function (s) {
+    var de = filas.filter(function (p) { return (p.sedeActual || p.sede) === s; });
+    tablaSede.push([SEDES[s], de.length,
+      de.filter(function (p) { return p.estado === ESTADOS.ASISTIO; }).length,
+      de.filter(function (p) { return p.estado === ESTADOS.AUSENTE; }).length,
+      de.filter(function (p) { return p.estado !== ESTADOS.ASISTIO && p.estado !== ESTADOS.AUSENTE; }).length,
+      de.filter(function (p) { return p.trA === s && p.trDe; }).length]);
+  });
+  var filaSede = filaMot + tablaMot.length + 3;
+  r.getRange(filaSede - 1, 1).setValue('POR SEDE (donde se atendió)').setFontWeight('bold').setFontColor('#4F46E5');
+  r.getRange(filaSede, 1, tablaSede.length, 6).setValues(tablaSede);
+  estiloTabla_(r.getRange(filaSede, 1, tablaSede.length, 6), '#4F46E5');
+
   r.setColumnWidth(1, 300);
   r.setColumnWidths(2, 5, 120);
 
@@ -426,12 +583,52 @@ function generarReporteExcel(token, filas, info) {
   }
 
   // ── Detalle ──
-  var columnas = ['Expediente', 'Paciente', 'Estudio', 'Modalidad', 'Equipo', 'Ubicación', 'Fecha cita', 'Hora cita', 'Técnico', 'Registrado'];
-  var base = function (p) { return [p.expediente, p.paciente, p.estudio, p.modalidad, p.equipo, p.ubicacion, p.fecha, p.hora, p.tecnico, p.registrado]; };
+  var nombreSede = function (s) { return s === 'CENTRAL' ? 'Central' : s === 'F1' ? 'Fase 1' : ''; };
+  var columnas = ['Expediente', 'Paciente', 'Estudio', 'Modalidad', 'Equipo', 'Sede', 'Ubicación', 'Fecha cita', 'Hora cita', 'Técnico', 'Registrado'];
+  var base = function (p) { return [p.expediente, p.paciente, p.estudio, p.modalidad, p.equipo, nombreSede(p.sedeActual || p.sede) + (p.trDe ? ' (trasladado)' : ''), p.ubicacion, p.fecha, p.hora, p.tecnico, p.registrado]; };
   hojaDetalle_(ss, 'Asistieron', columnas, asistio.map(base), '#059669');
   hojaDetalle_(ss, 'No asistieron', columnas.concat(['Motivo', 'Comentario']),
     ausente.map(function (p) { return base(p).concat([p.motivo, p.comentario]); }), '#BE123C');
-  hojaDetalle_(ss, 'Pendientes', columnas.slice(0, 8), pendiente.map(function (p) { return base(p).slice(0, 8); }), '#D97706');
+  hojaDetalle_(ss, 'Pendientes', columnas.slice(0, 9), pendiente.map(function (p) { return base(p).slice(0, 9); }), '#D97706');
+
+  // ── Uso de equipos (estudios realizados = pacientes que asistieron) ──
+  var equipos = {}, estudios = {};
+  var tipos = TIPOS_ESTUDIO.map(function (t) { return { nombre: t[0], re: t[1], realizados: 0, total: 0 }; });
+  filas.forEach(function (p) {
+    var nom = limpiar_(p.equipo).toUpperCase() || ('SIN EQUIPO · ' + (p.modalidad || 'OTROS'));
+    var e = equipos[nom] = equipos[nom] || { sede: {}, modalidad: p.modalidad, total: 0, hechos: 0, ausentes: 0, doppler: 0 };
+    var hecho = p.estado === ESTADOS.ASISTIO;
+    var texto = quitarAcentos_(String(p.estudio || '') + ' ' + String(p.equipo || '')).toUpperCase();
+    e.sede[nombreSede(p.sedeActual || p.sede)] = true;
+    e.total++;
+    if (hecho) e.hechos++;
+    if (p.estado === ESTADOS.AUSENTE) e.ausentes++;
+    if (hecho && /DOPPLER/.test(texto)) e.doppler++;
+    var est = limpiar_(p.estudio).toUpperCase() || '(sin estudio)';
+    var s = estudios[est] = estudios[est] || { modalidad: p.modalidad, total: 0, hechos: 0 };
+    s.total++; if (hecho) s.hechos++;
+    tipos.forEach(function (t) { if (t.re.test(texto)) { t.total++; if (hecho) t.realizados++; } });
+  });
+  var tablaEq = Object.keys(equipos).sort(function (a, b) { return equipos[b].hechos - equipos[a].hechos || a.localeCompare(b); }).map(function (n) {
+    var e = equipos[n];
+    return [n, Object.keys(e.sede).join(' / '), e.modalidad, e.total, e.hechos, e.ausentes, e.total - e.hechos - e.ausentes, e.doppler];
+  });
+  var hEq = hojaDetalle_(ss, 'Uso de equipos', ['Equipo', 'Sede', 'Modalidad', 'Agendados', 'Realizados', 'No realizados', 'Pendientes', 'Doppler realizados'], tablaEq, '#0E7490', true);
+  var tablaTipos = [['Tipo de estudio', 'Realizados', 'Agendados']].concat(tipos.map(function (t) { return [t.nombre, t.realizados, t.total]; }));
+  hEq.getRange(1, 10, tablaTipos.length, 3).setValues(tablaTipos);
+  estiloTabla_(hEq.getRange(1, 10, tablaTipos.length, 3), '#14B8A6');
+  hEq.autoResizeColumns(10, 3);
+  hojaDetalle_(ss, 'Estudios realizados', ['Estudio', 'Modalidad', 'Realizados', 'Agendados'],
+    Object.keys(estudios).sort(function (a, b) { return estudios[b].hechos - estudios[a].hechos || a.localeCompare(b); })
+      .map(function (n) { return [n, estudios[n].modalidad, estudios[n].hechos, estudios[n].total]; }), '#0E7490', true);
+
+  // ── Traslados entre sedes ──
+  var trasl = filas.filter(function (p) { return p.trDe && p.trA; }).map(function (p) {
+    return [p.expediente, p.paciente, p.estudio, p.equipo, nombreSede(p.trDe), nombreSede(p.trA), p.trArea, p.trMotivo, p.trJust,
+      p.trPor, p.trHora, p.trRecibido || 'SIN CONFIRMAR', p.trRecibidoHora, p.estado === ESTADOS.ASISTIO ? 'Asistió' : p.estado === ESTADOS.AUSENTE ? 'No asistió' : 'Pendiente'];
+  });
+  hojaDetalle_(ss, 'Traslados', ['Expediente', 'Paciente', 'Estudio', 'Equipo', 'De', 'A', 'Área destino', 'Motivo', 'Justificación',
+    'Trasladado por', 'Hora traslado', 'Recibido por', 'Hora recibido', 'Resultado'], trasl, '#7C3AED');
 
   SpreadsheetApp.flush();
   var id = ss.getId();
@@ -455,15 +652,30 @@ function generarReporteExcel(token, filas, info) {
   }
 }
 
-function hojaDetalle_(ss, nombre, columnas, datos, color) {
+function hojaDetalle_(ss, nombre, columnas, datos, color, numerico) {
   var h = ss.insertSheet(nombre);
   h.getRange(1, 1, 1, columnas.length).setValues([columnas]);
-  if (datos.length) h.getRange(2, 1, datos.length, columnas.length).setNumberFormat('@').setValues(datos);
+  if (datos.length) {
+    var rango = h.getRange(2, 1, datos.length, columnas.length);
+    if (!numerico) rango.setNumberFormat('@'); // texto: expedientes y horas tal cual
+    rango.setValues(datos);
+  }
   else h.getRange(2, 1).setValue('Sin registros').setFontStyle('italic').setFontColor('#94A3B8');
   estiloTabla_(h.getRange(1, 1, Math.max(datos.length, 1) + 1, columnas.length), color);
   h.setFrozenRows(1);
   h.autoResizeColumns(1, columnas.length);
+  return h;
 }
+
+// Tipos de estudio que se cuentan aparte en "Uso de equipos" (mismo orden que en Modulos.html).
+var TIPOS_ESTUDIO = [
+  ['Doppler', /DOPPLER/],
+  ['Con contraste', /CONTRAST|GADOLINIO/],
+  ['Portátil', /PORTATIL/],
+  ['Angiografía / Angio', /ANGIO/],
+  ['Biopsia / guiado', /BIOPSIA|GUIAD|PUNCION|PAAF|DRENAJE/],
+  ['Obstétrico', /OBSTETRIC|FETAL|GESTA|EMBARAZ/]
+];
 
 function estiloTabla_(rango, color) {
   rango.setBorder(true, true, true, true, true, true, '#CBD5E1', SpreadsheetApp.BorderStyle.SOLID);

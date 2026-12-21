@@ -29,6 +29,22 @@
     .pestana { padding: .55rem 1rem; border-radius: .8rem; font-weight: 700; font-size: .8rem; color: var(--tenue); }
     .pestana.activa { background: rgba(0, 178, 227, .14); color: #00B2E3; }
     .lienzo { position: relative; height: 280px; }
+    .sede-opcion { border: 2px solid var(--borde); border-radius: 1.25rem; padding: .85rem; display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; text-align: left; transition: all .25s ease; }
+    .sede-opcion:hover { border-color: rgba(0, 178, 227, .45); }
+    .sede-opcion .ic { width: 2.3rem; height: 2.3rem; border-radius: .8rem; display: grid; place-items: center; }
+    .sede-opcion.activo { color: #fff; border-color: transparent; box-shadow: 0 14px 30px -14px rgba(0, 0, 0, .7); }
+    .sede-opcion.activo .ic { background: rgba(255, 255, 255, .22) !important; color: #fff !important; }
+    .sede-opcion.activo .tenue { color: rgba(255, 255, 255, .85); }
+    .seg { display: inline-flex; padding: .25rem; border-radius: 999px; border: 1px solid var(--borde); gap: .15rem; }
+    .seg button { padding: .4rem .8rem; border-radius: 999px; font-size: .75rem; font-weight: 800; color: var(--tenue); display: inline-flex; align-items: center; gap: .35rem; transition: all .2s ease; white-space: nowrap; }
+    .seg button.activo { color: #fff; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .6); }
+    .nav-item .burbuja.hidden { display: none; }
+    .nav-item .burbuja { margin-left: auto; min-width: 1.3rem; height: 1.3rem; padding: 0 .35rem; border-radius: 999px; background: #F43F5E; color: #fff; font-size: .68rem; font-weight: 800; display: grid; place-items: center; }
+    .sede-card { position: relative; overflow: hidden; }
+    .sede-card .halo { position: absolute; width: 180px; height: 180px; border-radius: 50%; right: -60px; top: -60px; filter: blur(50px); opacity: .35; }
+    /* El acceso cabe en pantallas bajas (celular / iPad horizontal): se desplaza en vez de cortarse. */
+    #modal-acceso { overflow-y: auto; align-items: flex-start; }
+    #caja-acceso { margin: auto; }
   </style>
 </head>
 <body class="min-h-screen overflow-x-hidden">
@@ -76,6 +92,9 @@
           </div>
         </div>
 
+        <label class="acc-anim block mt-4 text-xs font-bold uppercase tracking-widest tenue">¿De qué sede eres supervisor hoy? <span class="normal-case tracking-normal font-bold text-rose-500">(obligatorio)</span></label>
+        <div id="acc-sedes" class="acc-anim grid grid-cols-2 gap-2 mt-2"></div>
+        <p class="acc-anim text-[11px] tenue mt-1.5">Las alertas de traslado solo te saltan para tu sede; las de la otra las ves en "Traslados".</p>
         <p id="acc-error" class="error-login mt-2"></p>
         <button id="acc-entrar" class="acc-anim btn btn-primario w-full mt-6 !py-4 text-base"><i data-lucide="shield-check" class="w-5 h-5"></i> <span>Entrar al panel</span></button>
       </div>
@@ -100,6 +119,8 @@
           <div id="nav-indicador"></div>
           <button class="nav-item activo" data-vista="panel"><i data-lucide="layout-dashboard" class="w-5 h-5"></i><span>Panel en vivo</span></button>
           <button class="nav-item" data-vista="agenda"><i data-lucide="list-checks" class="w-5 h-5"></i><span>Agenda del turno</span></button>
+          <button class="nav-item" data-vista="equipos"><i data-lucide="monitor-check" class="w-5 h-5"></i><span>Uso de equipos</span></button>
+          <button class="nav-item" data-vista="traslados"><i data-lucide="arrow-right-left" class="w-5 h-5"></i><span>Traslados</span><span id="nav-tr" class="burbuja hidden">0</span></button>
           <button class="nav-item" data-vista="actividad"><i data-lucide="activity" class="w-5 h-5"></i><span>Actividad</span></button>
           <button class="nav-item" data-vista="reportes"><i data-lucide="file-chart-column" class="w-5 h-5"></i><span>Reportes</span></button>
           <button class="nav-item" data-vista="admin"><i data-lucide="settings-2" class="w-5 h-5"></i><span>Administración</span></button>
@@ -123,13 +144,14 @@
           <div class="lg:hidden w-full flex items-center justify-between">
             <img src="<?!= include('LogoHospital') ?>" alt="" class="h-9 dark:hidden"><img src="<?!= include('LogoHospitalBlanco') ?>" alt="" class="h-9 hidden dark:block">
             <select id="nav-movil" class="campo !w-auto !py-2 text-sm font-bold">
-              <option value="panel">Panel en vivo</option><option value="agenda">Agenda</option><option value="actividad">Actividad</option><option value="reportes">Reportes</option><option value="admin">Administración</option><option value="accesos">Accesos</option>
+              <option value="panel">Panel en vivo</option><option value="agenda">Agenda</option><option value="equipos">Uso de equipos</option><option value="traslados">Traslados</option><option value="actividad">Actividad</option><option value="reportes">Reportes</option><option value="admin">Administración</option><option value="accesos">Accesos</option>
             </select>
           </div>
           <div>
             <h1 id="titulo-vista" class="font-display font-black text-xl sm:text-2xl leading-tight">Panel en vivo</h1>
             <p id="subtitulo-vista" class="text-xs tenue font-semibold">Asistencia de pacientes en tiempo real</p>
           </div>
+          <div id="filtro-sede" class="seg ml-auto lg:ml-6" title="Qué sede estás viendo"></div>
           <div class="ml-auto flex items-center gap-2">
             <div class="hidden sm:flex items-center gap-2 px-3 py-2 rounded-full border" style="border-color:var(--borde)">
               <span id="punto-conexion" class="punto-vivo"></span>
@@ -143,7 +165,8 @@
             <button id="btn-reporte-rapido" class="btn btn-primario"><i data-lucide="file-down" class="w-5 h-5"></i><span class="hidden sm:inline">Generar reporte</span></button>
             <div class="flex items-center gap-2 pl-2 border-l" style="border-color:var(--borde)">
               <div id="sup-avatar" class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-rosales-700 grid place-items-center text-white font-display font-black text-sm shadow-lg shadow-cyan-500/30">?</div>
-              <div class="hidden xl:block leading-tight"><p id="sup-nombre" class="text-sm font-bold max-w-[150px] truncate"></p><p class="text-[11px] tenue font-semibold">Supervisor</p></div>
+              <div class="hidden xl:block leading-tight"><p id="sup-nombre" class="text-sm font-bold max-w-[150px] truncate"></p><p id="sup-sede" class="text-[11px] tenue font-semibold">Supervisor</p></div>
+              <button id="btn-mi-sede" class="btn btn-fantasma !p-2 !rounded-full" title="Cambiar mi sede (alertas)"><i data-lucide="repeat-2" class="w-4 h-4"></i></button>
               <button id="btn-salir" class="btn btn-fantasma !p-2 !rounded-full" title="Cerrar sesión"><i data-lucide="log-out" class="w-4 h-4"></i></button>
             </div>
           </div>
@@ -189,6 +212,8 @@
               <p class="relative text-xs tenue mt-1"><span id="k-revision" class="num font-bold">0</span> en revisión ahora</p>
             </div>
           </div>
+
+          <div id="panel-sedes" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
 
           <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
             <div class="vidrio rounded-3xl p-5 tarjeta-grafica">
@@ -236,11 +261,48 @@
             </div>
             <div class="overflow-auto max-h-[calc(100vh-220px)]">
               <table class="tabla w-full">
-                <thead><tr><th>Hora</th><th>Expediente</th><th>Paciente</th><th>Estudio</th><th>Modalidad</th><th>Estado</th><th>Motivo / comentario</th><th>Técnico</th><th></th></tr></thead>
+                <thead><tr><th>Hora</th><th>Expediente</th><th>Paciente</th><th>Estudio</th><th>Modalidad / sede</th><th>Estado</th><th>Motivo / comentario</th><th>Técnico</th><th></th></tr></thead>
                 <tbody id="ag-cuerpo"></tbody>
               </table>
             </div>
             <div class="p-3 text-xs tenue border-t flex justify-between" style="border-color:var(--borde)"><span id="ag-pie"></span><span>Restaurar devuelve el paciente a los iPads.</span></div>
+          </div>
+        </section>
+
+        <!-- ─────────────── USO DE EQUIPOS ─────────────── -->
+        <section id="vista-equipos" class="vista space-y-4">
+          <div class="vidrio rounded-3xl p-5 flex flex-wrap items-end gap-3">
+            <div class="mr-auto">
+              <h2 class="font-display font-black text-xl">Uso de <span class="texto-gradiente">equipos</span></h2>
+              <p class="text-sm tenue">Cuántos estudios se hicieron en cada equipo (Doppler, contraste, portátil…). Realizado = paciente que asistió.</p>
+            </div>
+            <label><span class="text-[11px] font-black uppercase tracking-widest tenue">Datos</span>
+              <select id="eq-origen" class="campo mt-1 !py-2 text-sm font-semibold"><option value="actual">Turno actual (en vivo)</option><option value="historial">Historial por fechas</option></select></label>
+            <label class="eq-fechas hidden"><span class="text-[11px] font-black uppercase tracking-widest tenue">Desde</span><input id="eq-desde" type="date" class="campo mt-1 !py-2 text-sm"></label>
+            <label class="eq-fechas hidden"><span class="text-[11px] font-black uppercase tracking-widest tenue">Hasta</span><input id="eq-hasta" type="date" class="campo mt-1 !py-2 text-sm"></label>
+            <div class="eq-fechas hidden"><button id="eq-buscar" class="btn btn-primario !py-2.5"><i data-lucide="search" class="w-4 h-4"></i> Consultar</button></div>
+          </div>
+          <div id="eq-cont"></div>
+        </section>
+
+        <!-- ─────────────── TRASLADOS ─────────────── -->
+        <section id="vista-traslados" class="vista space-y-4">
+          <div id="tr-kpis" class="grid grid-cols-2 xl:grid-cols-4 gap-4"></div>
+          <div class="vidrio rounded-3xl overflow-hidden">
+            <div class="p-4 flex flex-wrap items-center gap-3 border-b" style="border-color:var(--borde)">
+              <div class="flex items-center gap-2"><i data-lucide="arrow-right-left" class="w-5 h-5 text-violet-500"></i><h3 class="font-display font-extrabold">Pacientes enviados entre sedes</h3></div>
+              <div id="tr-filtros" class="flex gap-2 flex-wrap ml-auto">
+                <button class="chip activo" data-f="">Todos</button>
+                <button class="chip" data-f="pendiente"><i data-lucide="siren" class="w-3.5 h-3.5"></i> Sin recibir</button>
+                <button class="chip" data-f="recibido"><i data-lucide="hand-helping" class="w-3.5 h-3.5"></i> Recibidos</button>
+              </div>
+            </div>
+            <div class="overflow-auto max-h-[calc(100vh-300px)]">
+              <table class="tabla w-full">
+                <thead><tr><th>Hora</th><th>Paciente</th><th>Estudio / equipo</th><th>Ruta</th><th>Motivo y justificación</th><th>Envió</th><th>Recepción</th><th>Resultado</th></tr></thead>
+                <tbody id="tr-cuerpo"></tbody>
+              </table>
+            </div>
           </div>
         </section>
 
@@ -260,11 +322,12 @@
               <div>
                 <h2 class="font-display font-black text-2xl">Reporte de <span class="texto-gradiente">asistencia</span></h2>
                 <p class="tenue text-sm mt-1">Pacientes que asistieron, los que no y sus motivos. Exporta a Excel o imprime/guarda en PDF.</p>
-                <div class="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-5 gap-3 mt-5">
+                <div class="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3 mt-5">
                   <label class="col-span-2 md:col-span-1"><span class="text-[11px] font-black uppercase tracking-widest tenue">Origen</span>
                     <select id="rp-origen" class="campo mt-1 !py-2.5 text-sm font-semibold"><option value="actual">Turno actual</option><option value="historial">Historial</option></select></label>
                   <label class="rp-fechas hidden"><span class="text-[11px] font-black uppercase tracking-widest tenue">Desde</span><input id="rp-desde" type="date" class="campo mt-1 !py-2.5 text-sm"></label>
                   <label class="rp-fechas hidden"><span class="text-[11px] font-black uppercase tracking-widest tenue">Hasta</span><input id="rp-hasta" type="date" class="campo mt-1 !py-2.5 text-sm"></label>
+                  <label><span class="text-[11px] font-black uppercase tracking-widest tenue">Sede</span><select id="rp-sede" class="campo mt-1 !py-2.5 text-sm font-semibold"><option value="">Ambas sedes</option><option value="F1">Imagenología Fase 1</option><option value="CENTRAL">Imagenología Central</option></select></label>
                   <label><span class="text-[11px] font-black uppercase tracking-widest tenue">Modalidad</span><select id="rp-modalidad" class="campo mt-1 !py-2.5 text-sm font-semibold"></select></label>
                   <label><span class="text-[11px] font-black uppercase tracking-widest tenue">Elaborado por</span><input id="rp-autor" class="campo mt-1 !py-2.5 text-sm" placeholder="Nombre"></label>
                 </div>
@@ -315,6 +378,7 @@
               <div class="flex flex-wrap items-center gap-3">
                 <span class="insignia bg-cyan-500/15 text-cyan-500"><i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> <span id="vp-archivo"></span></span>
                 <span class="insignia bg-emerald-500/15 text-emerald-500"><span id="vp-total" class="num"></span> pacientes detectados</span>
+                <div id="vp-sedes" class="flex flex-wrap gap-2"></div>
                 <div id="vp-modalidades" class="flex flex-wrap gap-2"></div>
               </div>
               <details class="mt-4">
@@ -322,7 +386,7 @@
                 <div id="vp-mapeo" class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3"></div>
               </details>
               <div class="overflow-auto max-h-80 mt-4 rounded-2xl border" style="border-color:var(--borde)">
-                <table class="tabla w-full"><thead><tr><th>Exp.</th><th>Paciente</th><th>Estudio</th><th>Equipo</th><th>Modalidad</th><th>Ubicación</th><th>Hora</th></tr></thead><tbody id="vp-cuerpo"></tbody></table>
+                <table class="tabla w-full"><thead><tr><th>Exp.</th><th>Paciente</th><th>Estudio</th><th>Equipo</th><th>Modalidad</th><th>Sede</th><th>Ubicación</th><th>Hora</th></tr></thead><tbody id="vp-cuerpo"></tbody></table>
               </div>
               <div class="flex gap-3 mt-5">
                 <button id="vp-cancelar" class="btn btn-fantasma">Cancelar</button>
@@ -432,17 +496,26 @@
   <div id="toasts"></div>
 
   <?!= include('Comun') ?>
+  <?!= include('Modulos') ?>
   <script>
     // Comprobación: si el archivo "Comun" falta o se pegó otro contenido, decirlo claramente.
     if (typeof SESION === 'undefined' || typeof reproducirIntro === 'undefined') {
       throw new Error('El archivo "Comun" falta, es una versión vieja o tiene otro contenido. Vuelve a pegar 06_Comun.txt en Comun (debe empezar con <script>).');
     }
+    if (typeof SEDES === 'undefined' || typeof iniciarTraslados === 'undefined') {
+      throw new Error('Faltan los archivos nuevos: pega la versión nueva de "Comun" y crea el archivo HTML "Modulos".');
+    }
 
     /* ── Estado ───────────────────────────────────────────────────────── */
-    const S = { agenda: [], vivo: {}, logs: [], conexiones: {}, vista: 'panel', agEstado: '', agModalidad: '', agTexto: '', reporte: null, rpPestana: 'Ausente', carga: null };
+    const S = { agenda: [], vivo: {}, logs: [], conexiones: {}, vista: 'panel', agEstado: '', agModalidad: '', agTexto: '', reporte: null, rpPestana: 'Ausente', carga: null,
+      miSede: null,      // sede del supervisor: decide qué alertas de traslado le saltan
+      filtroSede: '',    // '' = ambas · 'F1' · 'CENTRAL' (lo que se ve en panel, agenda y equipos)
+      trFiltro: '', eqHistorial: null };
     const VISTAS = {
       panel: ['Panel en vivo', 'Asistencia de pacientes en tiempo real'],
       agenda: ['Agenda del turno', 'Todas las citas con su estado actual'],
+      equipos: ['Uso de equipos', 'Estudios realizados por equipo y tipo de estudio'],
+      traslados: ['Traslados entre sedes', 'Pacientes enviados de Fase 1 a Central y viceversa'],
       actividad: ['Actividad', 'Cada registro de los técnicos, al instante'],
       reportes: ['Reportes', 'Asistencia, inasistencias y motivos'],
       admin: ['Administración', 'Carga de agenda, bloqueos y cierre de turno'],
@@ -455,6 +528,9 @@
       llenarSelectsModalidad();
       const hoy = new Date().toISOString().slice(0, 10);
       $('#rp-desde').value = hoy; $('#rp-hasta').value = hoy;
+      $('#eq-desde').value = hoy; $('#eq-hasta').value = hoy;
+      pintarSedesAcceso();
+      pintarFiltroSede();
       iniciarReloj($('#reloj'));
       vigilarConexion(ok => { $('#punto-conexion').classList.toggle('desconectado', !ok); $('#txt-conexion').textContent = ok ? 'En vivo' : 'Sin conexión'; });
 
@@ -464,6 +540,46 @@
     });
 
     let modoAcceso = 'login', panelIniciado = false;
+
+    /* ── Sede del supervisor ── */
+    function pintarSedesAcceso() {
+      $('#acc-sedes').innerHTML = ['F1', 'CENTRAL'].map(k => {
+        const d = SEDES[k], activo = S.miSede === k;
+        return `<button type="button" data-sede="${k}" class="sede-opcion ${activo ? 'activo' : ''}" style="${activo ? 'background:' + d.grad : ''}">
+          <span class="ic" style="background:${d.color}22;color:${d.color}">${icono(d.icono, 'w-5 h-5')}</span>
+          <span class="font-display font-black text-sm leading-tight">${d.nombre}</span>
+          <span class="text-[10px] tenue font-semibold leading-snug">${d.sub}</span></button>`;
+      }).join('');
+    }
+    $('#acc-sedes').addEventListener('click', e => {
+      const b = e.target.closest('[data-sede]'); if (!b) return;
+      S.miSede = b.dataset.sede; $('#acc-error').textContent = '';
+      pintarSedesAcceso();
+      gsap.fromTo(`#acc-sedes [data-sede="${S.miSede}"]`, { scale: .92 }, { scale: 1, duration: .45, ease: 'back.out(3)' });
+    });
+
+    function pintarFiltroSede() {
+      const ops = [['', 'Ambas', 'layers', 'linear-gradient(135deg,#00B2E3,#10567F)'], ['F1', 'Fase 1', SEDES.F1.icono, SEDES.F1.grad], ['CENTRAL', 'Central', SEDES.CENTRAL.icono, SEDES.CENTRAL.grad]];
+      $('#filtro-sede').innerHTML = ops.map(([v, t, ic, g]) => `<button type="button" data-fs="${v}" class="${S.filtroSede === v ? 'activo' : ''}" style="${S.filtroSede === v ? 'background:' + g : ''}">${icono(ic, 'w-3.5 h-3.5')} ${t}</button>`).join('');
+    }
+    $('#filtro-sede').addEventListener('click', e => {
+      const b = e.target.closest('[data-fs]'); if (!b || b.dataset.fs === S.filtroSede) return;
+      S.filtroSede = b.dataset.fs;
+      pintarFiltroSede();
+      gsap.fromTo(`#filtro-sede [data-fs="${S.filtroSede}"]`, { scale: .9 }, { scale: 1, duration: .4, ease: 'back.out(3)' });
+      actualizarTodo(true);
+    });
+    const filtrarSede = (lista) => S.filtroSede ? lista.filter(c => c.sedeActual === S.filtroSede) : lista;
+
+    $('#btn-mi-sede').addEventListener('click', () => {
+      const nueva = otraSede(S.miSede);
+      confirmar('Cambiar mi sede', `Las alertas de traslado te llegarán de ${SEDES[nueva].nombre}.`, 'Cambiar', () => {
+        S.miSede = nueva;
+        cambiarSedeTraslados(nueva);
+        $('#sup-sede').textContent = 'Supervisor · ' + SEDES[nueva].corto;
+        toast(`Ahora recibes las alertas de ${SEDES[nueva].nombre}.`, 'info');
+      });
+    });
     function mostrarAcceso(modo, mensaje) {
       modoAcceso = modo;
       $('#acc-login').classList.toggle('hidden', modo !== 'login');
@@ -500,10 +616,12 @@
           const nombre = $('#ini-nombre').value.trim(), codigo = $('#ini-codigo').value.trim();
           if (nombre.length < 3) { btn.disabled = false; return error('Escribe tu nombre completo.', '#ini-nombre'); }
           if (codigo.length < 4) { btn.disabled = false; return error('El código debe tener al menos 4 letras o números.', '#ini-codigo'); }
+          if (!S.miSede) { btn.disabled = false; return error('Elige de qué sede eres supervisor (Fase 1 o Central).', '#acc-sedes'); }
           r = await servidor('crearPrimerSupervisor', codigo, nombre);
         } else {
           const codigo = $('#acc-codigo').value.trim();
           if (codigo.length < 4) { btn.disabled = false; return error('Escribe tu código de supervisor.', '#acc-codigo'); }
+          if (!S.miSede) { btn.disabled = false; return error('Elige de qué sede eres supervisor (Fase 1 o Central).', '#acc-sedes'); }
           r = await servidor('iniciarSesion', codigo, 'Supervisor');
         }
       } catch (err) { r = { exito: false, mensaje: 'No hay conexión con el servidor. Intenta de nuevo.' }; }
@@ -514,7 +632,9 @@
       Object.assign(SESION, { token: r.token, nombre: r.nombre, rol: r.rol, codigo: r.codigo });
       $('#sup-nombre').textContent = r.nombre;
       $('#sup-avatar').textContent = iniciales(r.nombre);
+      $('#sup-sede').textContent = 'Supervisor · ' + SEDES[S.miSede].corto;
       $('#rp-autor').value = r.nombre;
+      S.filtroSede = S.miSede; pintarFiltroSede();
       gsap.to('#caja-acceso', { y: -30, opacity: 0, scale: .95, duration: .4, ease: 'power3.in', onComplete: () => $('#modal-acceso').classList.remove('abierto') });
       toast(`Bienvenido, ${r.nombre}`, 'ok');
       iniciarPanel();
@@ -522,7 +642,7 @@
 
     async function iniciarPanel() {
       gsap.to('#app', { opacity: 1, duration: .4, delay: .3 });
-      if (panelIniciado) { cargarAgenda(); if (S.vista === 'accesos') cargarAccesos(); return; }
+      if (panelIniciado) { cargarAgenda(); iniciarTraslados(opcionesTraslados()); if (S.vista === 'accesos') cargarAccesos(); return; }
       panelIniciado = true;
       gsap.from('#lateral', { x: -80, opacity: 0, duration: .9, ease: 'expo.out', delay: .3 });
       gsap.from('#cabecera', { y: -50, opacity: 0, duration: .8, ease: 'expo.out', delay: .4 });
@@ -537,11 +657,14 @@
     function alVencerSesion() {
       if (!SESION.token) return;
       SESION.token = null;
+      detenerTraslados();
       mostrarAcceso('login', 'Tu sesión venció o tu código fue desactivado. Ingresa de nuevo.');
     }
     $('#btn-salir').addEventListener('click', () => {
       servidor('cerrarSesion', SESION.token).catch(() => {});
       SESION.token = null;
+      detenerTraslados();
+      S.miSede = null; pintarSedesAcceso();
       mostrarAcceso('login');
     });
 
@@ -550,7 +673,12 @@
       catch (err) { if (SESION.token) toast('No se pudo leer la agenda de la hoja.', 'error'); }
     }
 
+    function opcionesTraslados() {
+      return { sede: S.miSede, alCambiar: () => actualizarTodo(), buscarCita: id => citas().find(c => c.id === id) };
+    }
+
     function escucharFirebase() {
+      iniciarTraslados(opcionesTraslados());
       db.ref('pacientes_hoy').on('value', s => { S.vivo = s.val() || {}; actualizarTodo(); });
       db.ref('conexiones').on('value', s => { S.conexiones = s.val() || {}; pintarTecnicos(); });
       db.ref('sistema/recargar').on('value', s => { if (s.val()) cargarAgenda(); });
@@ -562,15 +690,50 @@
       });
     }
 
-    function citas() { return S.agenda.map(c => estadoVivo(c, S.vivo)); }
+    function citas() { return S.agenda.map(c => estadoVivo(c, S.vivo, TR.lista)); }
     const procesada = c => c.estado === ESTADO.ASISTIO || c.estado === ESTADO.AUSENTE;
 
-    function actualizarTodo() {
-      const todas = citas();
-      pintarKpis(todas);
-      pintarGraficas(todas);
-      if (S.vista === 'agenda') pintarAgenda(todas); // la tabla solo se arma si está a la vista
+    function actualizarTodo(animar) {
+      const todas = citas(), vistas = filtrarSede(todas);
+      pintarKpis(vistas);
+      pintarGraficas(vistas);
+      pintarSedes(todas);
+      // Las tablas solo se arman si están a la vista.
+      if (S.vista === 'agenda') pintarAgenda(vistas, animar);
+      if (S.vista === 'equipos') pintarEquiposSup(animar);
+      if (S.vista === 'traslados') pintarTrasladosSup(todas, animar);
       $('#n-bloqueos').textContent = todas.filter(c => c.estado === ESTADO.REVISANDO).length;
+      const sinRecibir = todas.filter(c => c.trDe && !c.trRecibido && !procesada(c)).length;
+      $('#nav-tr').textContent = sinRecibir; $('#nav-tr').classList.toggle('hidden', !sinRecibir);
+    }
+
+    /* ── Tarjetas por sede (panel) ── */
+    function pintarSedes(todas) {
+      const html = ['F1', 'CENTRAL'].map(k => {
+        const d = SEDES[k], de = todas.filter(c => c.sedeActual === k);
+        const asi = de.filter(c => c.estado === ESTADO.ASISTIO).length, aus = de.filter(c => c.estado === ESTADO.AUSENTE).length;
+        const pen = de.length - asi - aus, pct = de.length ? Math.round((asi + aus) / de.length * 100) : 0;
+        const entran = todas.filter(c => c.trA === k && c.trDe).length, salen = todas.filter(c => c.trDe === k).length;
+        const sinRec = todas.filter(c => c.trA === k && c.trDe && !c.trRecibido && !procesada(c)).length;
+        const tecs = Object.values(S.conexiones).filter(t => t.sede === k).length;
+        return `<div class="vidrio sede-card rounded-3xl p-5 ${S.filtroSede === k ? 'ring-2' : ''}" style="--tw-ring-color:${d.color}">
+          <div class="halo" style="background:${d.color}"></div>
+          <div class="relative flex items-center gap-3">
+            <span class="w-12 h-12 rounded-2xl grid place-items-center text-white shadow-lg" style="background:${d.grad}">${icono(d.icono, 'w-6 h-6')}</span>
+            <div class="min-w-0"><p class="font-display font-black text-lg leading-tight">${d.nombre}</p><p class="text-[11px] tenue font-semibold">${d.sub}</p></div>
+            ${sinRec ? `<span class="ml-auto insignia bg-rose-500 text-white animate-pulse">${icono('siren', 'w-3 h-3')} ${sinRec} sin recibir</span>` : `<span class="ml-auto insignia bg-emerald-500/15 text-emerald-500">${icono('users', 'w-3 h-3')} ${tecs} técnicos</span>`}
+          </div>
+          <div class="relative grid grid-cols-4 gap-2 mt-4 text-center">
+            <div><p class="num font-display font-black text-2xl">${de.length}</p><p class="text-[10px] font-bold uppercase tracking-wider tenue">Citas</p></div>
+            <div><p class="num font-display font-black text-2xl text-emerald-500">${asi}</p><p class="text-[10px] font-bold uppercase tracking-wider tenue">Asistieron</p></div>
+            <div><p class="num font-display font-black text-2xl text-rose-500">${aus}</p><p class="text-[10px] font-bold uppercase tracking-wider tenue">No asist.</p></div>
+            <div><p class="num font-display font-black text-2xl text-amber-500">${pen}</p><p class="text-[10px] font-bold uppercase tracking-wider tenue">Pendientes</p></div>
+          </div>
+          <div class="relative h-2 rounded-full mt-4 overflow-hidden" style="background:${d.color}22"><div class="h-full rounded-full" style="width:${pct}%;background:${d.grad}"></div></div>
+          <div class="relative flex items-center justify-between text-xs mt-2 tenue font-semibold"><span>${pct}% registrado</span><span>${icono('log-in', 'w-3 h-3 inline')} ${entran} recibidos · ${icono('log-out', 'w-3 h-3 inline')} ${salen} enviados</span></div>
+        </div>`;
+      }).join('');
+      if ($('#panel-sedes').dataset.html !== html) { $('#panel-sedes').innerHTML = html; $('#panel-sedes').dataset.html = html; }
     }
 
     /* ── Navegación ───────────────────────────────────────────────────── */
@@ -591,7 +754,9 @@
         gsap.fromTo(nueva, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: .45, ease: 'power3.out' });
         gsap.from(nueva.querySelectorAll(':scope > div, :scope > .grid > div'), { y: 30, opacity: 0, duration: .5, stagger: .05, ease: 'power3.out', clearProps: 'all' });
         if (vista === 'panel') Object.values(G).forEach(g => g.resize());
-        if (vista === 'agenda') pintarAgenda(citas(), true);
+        if (vista === 'agenda') pintarAgenda(filtrarSede(citas()), true);
+        if (vista === 'equipos') pintarEquiposSup(true);
+        if (vista === 'traslados') pintarTrasladosSup(citas(), true);
         if (vista === 'accesos') cargarAccesos();
       } });
       gsap.fromTo('#titulo-vista', { opacity: 0, x: -14 }, { opacity: 1, x: 0, duration: .4 });
@@ -616,7 +781,7 @@
         const hechos = todas.filter(c => c.tecnico === t.nombre && procesada(c)).length;
         return `<li class="flex items-center gap-3 p-2 rounded-xl hover:bg-cyan-500/5">
           <div class="relative"><div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-rosales-700 grid place-items-center text-white text-xs font-black">${esc(iniciales(t.nombre))}</div><span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2" style="border-color:var(--fondo)"></span></div>
-          <div class="min-w-0 flex-1"><p class="text-sm font-bold truncate">${esc(t.nombre)}</p><p class="text-[11px] tenue truncate">${t.sala && t.sala !== 'TODAS' ? esc(t.sala) : 'Todas las salas'} · desde ${horaDe(t.inicio)}</p></div>
+          <div class="min-w-0 flex-1"><p class="text-sm font-bold truncate">${esc(t.nombre)}</p><p class="text-[11px] tenue truncate">${t.sede && SEDES[t.sede] ? SEDES[t.sede].corto + ' · ' : ''}${t.sala && t.sala !== 'TODAS' ? esc(t.sala) : 'Todas las salas'} · desde ${horaDe(t.inicio)}</p></div>
           <span class="num text-xs font-bold text-cyan-500">${hechos}</span>
         </li>`;
       }).join('') : '<li class="text-xs tenue py-2">Ningún técnico conectado.</li>';
@@ -746,7 +911,7 @@
       const conHora = todas.filter(c => procesada(c) && c.ts);
       const horas = conHora.map(c => new Date(c.ts).getHours());
       const hMin = horas.length ? Math.min(...horas) : 7, hMax = horas.length ? Math.max(...horas) : 15;
-      const rango = []; for (let h = Math.min(hMin, 7); h <= Math.max(hMax, hMin + 6); h++) rango.push(h);
+      const rango = []; for (let h = Math.min(hMin, 7); h <= Math.min(23, Math.max(hMax, hMin + 6)); h++) rango.push(h);
       G.flujo.data.labels = rango.map(h => String(h).padStart(2, '0') + ':00');
       G.flujo.data.datasets[0].data = rango.map(h => conHora.filter(c => c.estado === ESTADO.ASISTIO && new Date(c.ts).getHours() === h).length);
       G.flujo.data.datasets[1].data = rango.map(h => conHora.filter(c => c.estado === ESTADO.AUSENTE && new Date(c.ts).getHours() === h).length);
@@ -773,13 +938,13 @@
       const op = '<option value="">Todas las modalidades</option>' + Object.keys(MODALIDADES).map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
       $('#ag-modalidad').innerHTML = op; $('#rp-modalidad').innerHTML = op;
     }
-    $('#ag-buscar').addEventListener('input', e => { S.agTexto = sinAcentos(e.target.value.trim()); pintarAgenda(citas(), true); });
-    $('#ag-modalidad').addEventListener('change', e => { S.agModalidad = e.target.value; pintarAgenda(citas(), true); });
+    $('#ag-buscar').addEventListener('input', e => { S.agTexto = sinAcentos(e.target.value.trim()); pintarAgenda(filtrarSede(citas()), true); });
+    $('#ag-modalidad').addEventListener('change', e => { S.agModalidad = e.target.value; pintarAgenda(filtrarSede(citas()), true); });
     $('#ag-estados').addEventListener('click', e => {
       const b = e.target.closest('[data-estado]'); if (!b) return;
       S.agEstado = b.dataset.estado;
       $$('#ag-estados .chip').forEach(c => c.classList.toggle('activo', c === b));
-      pintarAgenda(citas(), true);
+      pintarAgenda(filtrarSede(citas()), true);
     });
 
     function insigniaEstado(e) {
@@ -804,11 +969,13 @@
           <td class="num text-cyan-500 font-bold">${esc(c.expediente)}</td>
           <td class="font-bold uppercase">${esc(c.paciente)}<div class="text-[11px] tenue normal-case font-medium">${esc(c.ubicacion)}</div></td>
           <td>${esc(c.estudio)}${c.equipo ? `<div class="text-[11px] tenue">${esc(c.equipo)}</div>` : ''}</td>
-          <td><span class="insignia" style="background:${m.color}22;color:${m.color}">${icono(m.icono, 'w-3 h-3')} ${esc(c.modalidad)}</span></td>
+          <td><span class="insignia" style="background:${m.color}22;color:${m.color}">${icono(m.icono, 'w-3 h-3')} ${esc(c.modalidad)}</span><div class="mt-1.5">${insigniaSede(c.sedeActual)}</div>${c.trDe ? `<div class="text-[11px] mt-1 font-semibold ${c.trRecibido ? 'text-violet-500' : 'text-rose-500'}" title="${esc(c.trMotivo + ' — ' + c.trJust)}">${icono('arrow-right-left', 'w-3 h-3 inline')} desde ${SEDES[c.trDe] ? SEDES[c.trDe].corto : '—'}${c.trRecibido ? '' : ' · sin recibir'}</div>` : ''}</td>
           <td>${insigniaEstado(c.estado)}</td>
           <td class="max-w-[240px]">${c.estado === ESTADO.AUSENTE ? `<span class="text-rose-500 font-semibold">${esc(c.motivo || '—')}</span>${c.comentario ? `<div class="text-[11px] tenue italic">“${esc(c.comentario)}”</div>` : ''}` : '<span class="tenue">—</span>'}</td>
           <td>${c.tecnico ? `<span class="font-semibold">${esc(c.tecnico)}</span><div class="num text-[11px] tenue">${c.ts ? horaDe(c.ts) : ''}</div>` : '<span class="tenue">—</span>'}</td>
-          <td>${procesada(c) || c.estado === ESTADO.REVISANDO ? `<button data-restaurar="${esc(c.id)}" class="btn btn-fantasma !py-1.5 !px-3 text-xs">${icono('undo-2', 'w-3.5 h-3.5')} Restaurar</button>` : ''}</td>
+          <td class="whitespace-nowrap">${procesada(c) || c.estado === ESTADO.REVISANDO ? `<button data-restaurar="${esc(c.id)}" class="btn btn-fantasma !py-1.5 !px-3 text-xs">${icono('undo-2', 'w-3.5 h-3.5')} Restaurar</button>` : ''}
+            ${!procesada(c) && c.estado !== ESTADO.REVISANDO ? `<button data-trasladar="${esc(c.id)}" class="btn btn-fantasma !py-1.5 !px-3 text-xs text-violet-500" title="Enviar a ${SEDES[otraSede(c.sedeActual)].corto}">${icono('arrow-right-left', 'w-3.5 h-3.5')} ${SEDES[otraSede(c.sedeActual)].corto}</button>` : ''}
+            ${c.trDe && !c.trRecibido && !procesada(c) ? `<button data-recibir-tr="${esc(c.id)}" class="btn btn-exito !py-1.5 !px-3 text-xs">${icono('hand-helping', 'w-3.5 h-3.5')} Recibido</button>` : ''}</td>
         </tr>`;
       }).join('') : `<tr><td colspan="9" class="text-center py-16 tenue">${icono('list-checks', 'w-10 h-10 mx-auto opacity-40')}<p class="mt-3">No hay citas con estos filtros.</p></td></tr>`;
       $('#ag-pie').textContent = `${filas.length} de ${todas.length} citas`;
@@ -817,6 +984,8 @@
     }
 
     $('#ag-cuerpo').addEventListener('click', e => {
+      const t = e.target.closest('[data-trasladar]');
+      if (t) { const c = citas().find(x => x.id === t.dataset.trasladar); if (c) abrirTraslado(c); return; }
       const b = e.target.closest('[data-restaurar]'); if (!b) return;
       const c = citas().find(x => x.id === b.dataset.restaurar); if (!c) return;
       confirmar('Restaurar paciente', `¿Devolver a ${c.paciente} (Exp. ${c.expediente}) a la agenda de los técnicos? Se borrará su registro actual.`, 'Restaurar', async () => {
@@ -828,9 +997,70 @@
       });
     });
 
+    /* ── Uso de equipos ───────────────────────────────────────────────── */
+    $('#eq-origen').addEventListener('change', e => {
+      $$('.eq-fechas').forEach(x => x.classList.toggle('hidden', e.target.value !== 'historial'));
+      if (e.target.value === 'actual') { S.eqHistorial = null; pintarEquiposSup(true); }
+    });
+    $('#eq-buscar').addEventListener('click', async () => {
+      const btn = $('#eq-buscar'), html = btn.innerHTML;
+      btn.disabled = true; btn.innerHTML = `${icono('refresh-cw', 'w-4 h-4 animate-spin')} Consultando…`;
+      try { S.eqHistorial = await api('obtenerDatosReporte', { origen: 'historial', desde: $('#eq-desde').value, hasta: $('#eq-hasta').value }); pintarEquiposSup(true); }
+      catch (err) { toast('No se pudo leer el historial.', 'error'); }
+      finally { btn.disabled = false; btn.innerHTML = html; }
+    });
+    function pintarEquiposSup(entrada) {
+      const base = $('#eq-origen').value === 'historial' && S.eqHistorial ? S.eqHistorial.map(c => estadoVivo(c, {}, null)) : citas();
+      const lista = filtrarSede(base);
+      const cont = $('#eq-cont');
+      const firma = S.filtroSede + '|' + lista.map(c => c.id + c.estado + c.sedeActual).join('|');
+      if (!entrada && cont.dataset.firma === firma) return;
+      cont.dataset.firma = firma;
+      cont.innerHTML = htmlEquipos(resumenEquipos(lista));
+      animarEquipos(cont, entrada);
+    }
+
+    /* ── Traslados ────────────────────────────────────────────────────── */
+    $('#tr-filtros').addEventListener('click', e => {
+      const b = e.target.closest('[data-f]'); if (!b) return;
+      S.trFiltro = b.dataset.f;
+      $$('#tr-filtros .chip').forEach(x => x.classList.toggle('activo', x === b));
+      pintarTrasladosSup(citas(), true);
+    });
+    function pintarTrasladosSup(todas, animar) {
+      const tr = todas.filter(c => c.trDe && c.trA).filter(c => !S.filtroSede || c.trA === S.filtroSede || c.trDe === S.filtroSede);
+      const sinRec = tr.filter(c => !c.trRecibido && !procesada(c));
+      const esperas = tr.filter(c => c.trRecibidoTs && c.trTs).map(c => (c.trRecibidoTs - c.trTs) / 60000);
+      const prom = esperas.length ? Math.round(esperas.reduce((a, b) => a + b, 0) / esperas.length) : null;
+      const kpi = (t, v, sub, color, ic) => `<div class="vidrio kpi-card rounded-3xl p-5"><div class="halo" style="background:${color}"></div><div class="relative flex items-start justify-between"><p class="text-[11px] font-black uppercase tracking-widest tenue">${t}</p><span class="w-10 h-10 rounded-xl grid place-items-center" style="background:${color}22;color:${color}">${icono(ic, 'w-5 h-5')}</span></div><p class="relative num font-display font-black text-4xl mt-2" style="color:${color}">${v}</p><p class="relative text-xs tenue mt-1">${sub}</p></div>`;
+      $('#tr-kpis').innerHTML = kpi('Traslados hoy', tr.length, 'entre Fase 1 y Central', '#8B5CF6', 'arrow-right-left')
+        + kpi('Sin recibir', sinRec.length, sinRec.length ? 'requieren confirmación' : 'todo confirmado', '#F43F5E', 'siren')
+        + kpi('Fase 1 → Central', tr.filter(c => c.trDe === 'F1').length, 'enviados a Central', SEDES.CENTRAL.color, SEDES.CENTRAL.icono)
+        + kpi('Espera promedio', prom === null ? '—' : prom + ' min', 'desde que se envía hasta que lo reciben', '#F59E0B', 'timer');
+      const filas = tr.filter(c => !S.trFiltro || (S.trFiltro === 'pendiente' ? !c.trRecibido && !procesada(c) : !!c.trRecibido))
+        .sort((a, b) => (b.trTs || 0) - (a.trTs || 0));
+      $('#tr-cuerpo').innerHTML = filas.length ? filas.map(c => {
+        const espera = c.trRecibidoTs && c.trTs ? Math.round((c.trRecibidoTs - c.trTs) / 60000) : c.trTs ? Math.round((Date.now() - c.trTs) / 60000) : null;
+        return `<tr class="${!c.trRecibido && !procesada(c) ? 'bg-rose-500/5' : ''}">
+          <td class="num font-bold">${horaCorta(c.trTs, c.trHora)}</td>
+          <td><span class="font-bold uppercase">${esc(c.paciente)}</span><div class="num text-[11px] text-cyan-500 font-bold">Exp. ${esc(c.expediente)}</div></td>
+          <td>${esc(c.estudio)}${c.equipo ? `<div class="text-[11px] tenue">${esc(c.equipo)}</div>` : ''}</td>
+          <td class="whitespace-nowrap"><div class="tr-ruta">${htmlRuta(c.trDe, c.trA)}</div>${c.trArea ? `<div class="text-[11px] tenue mt-1">${esc(c.trArea)}</div>` : ''}</td>
+          <td class="max-w-[280px]"><b class="text-violet-500">${esc(c.trMotivo)}</b><div class="text-xs tenue italic">“${esc(c.trJust)}”</div></td>
+          <td class="font-semibold">${esc(c.trPor)}</td>
+          <td>${c.trRecibido ? `<span class="insignia bg-violet-500/15 text-violet-500">${icono('hand-helping', 'w-3 h-3')} ${esc(c.trRecibido)}</span><div class="num text-[11px] tenue mt-1">${horaCorta(c.trRecibidoTs, c.trRecibidoHora)}${espera !== null ? ' · ' + espera + ' min' : ''}</div>`
+            : procesada(c) ? '<span class="tenue text-xs">Atendido sin confirmar</span>'
+            : `<span class="insignia bg-rose-500 text-white animate-pulse">${icono('siren', 'w-3 h-3')} Esperando${espera !== null ? ' ' + espera + ' min' : ''}</span>${c.trA === S.miSede ? `<button data-recibir-tr="${esc(c.id)}" class="btn btn-exito !py-1 !px-2.5 text-xs mt-1.5">${icono('hand-helping', 'w-3.5 h-3.5')} Recibido</button>` : ''}`}</td>
+          <td>${insigniaEstado(c.estado)}${c.tecnico && procesada(c) ? `<div class="text-[11px] tenue mt-1">${esc(c.tecnico)}</div>` : ''}</td>
+        </tr>`;
+      }).join('') : `<tr><td colspan="8" class="text-center py-16 tenue">${icono('arrow-right-left', 'w-10 h-10 mx-auto opacity-40')}<p class="mt-3">No hay traslados con estos filtros.</p></td></tr>`;
+      if (animar) gsap.from('#tr-cuerpo tr, #tr-kpis > div', { opacity: 0, y: 10, duration: .35, stagger: .02, clearProps: 'all' });
+    }
+    setInterval(() => { if (S.vista === 'traslados' && SESION.token) pintarTrasladosSup(citas()); }, 60000); // minutos de espera
+
     /* ── Actividad ────────────────────────────────────────────────────── */
     function htmlEvento(l) {
-      const tipo = { 'Asistió': ['bg-emerald-500', 'check', 'text-emerald-500', 'registró la asistencia de'], 'Ausente': ['bg-rose-500', 'x', 'text-rose-500', 'registró la inasistencia de'], 'Restauró': ['bg-cyan-500', 'undo-2', 'text-cyan-500', 'devolvió a la agenda a'], 'Deshizo': ['bg-amber-500', 'undo-2', 'text-amber-500', 'deshizo el registro de'] }[l.accion] || ['bg-slate-500', 'circle-dot', 'tenue', l.accion];
+      const tipo = { 'Asistió': ['bg-emerald-500', 'check', 'text-emerald-500', 'registró la asistencia de'], 'Ausente': ['bg-rose-500', 'x', 'text-rose-500', 'registró la inasistencia de'], 'Restauró': ['bg-cyan-500', 'undo-2', 'text-cyan-500', 'devolvió a la agenda a'], 'Deshizo': ['bg-amber-500', 'undo-2', 'text-amber-500', 'deshizo el registro de'], 'Trasladó': ['bg-violet-500', 'arrow-right-left', 'text-violet-500', 'trasladó a la otra sede a'], 'Recibió': ['bg-indigo-500', 'hand-helping', 'text-indigo-500', 'recibió el traslado de'] }[l.accion] || ['bg-slate-500', 'circle-dot', 'tenue', l.accion];
       return `<div class="evento"><span class="nodo ${tipo[0]} shadow-lg">${icono(tipo[1], 'w-3.5 h-3.5')}</span>
         <div class="vidrio rounded-2xl p-3.5">
           <div class="flex items-center gap-2 text-xs"><span class="font-black text-cyan-500">${esc(l.tecnico)}</span><span class="tenue num ml-auto">${horaDe(l.tiempo)}</span></div>
@@ -864,16 +1094,19 @@
     $('#rp-generar').addEventListener('click', generarVistaPrevia);
 
     async function generarVistaPrevia() {
-      const origen = $('#rp-origen').value, mod = $('#rp-modalidad').value;
+      const origen = $('#rp-origen').value, mod = $('#rp-modalidad').value, sede = $('#rp-sede').value;
       const btn = $('#rp-generar');
       btn.disabled = true; btn.innerHTML = `${icono('refresh-cw', 'w-5 h-5 animate-spin')} Generando…`; refrescarIconos();
       try {
         let filas = origen === 'actual' ? citas() : await api('obtenerDatosReporte', { origen, desde: $('#rp-desde').value, hasta: $('#rp-hasta').value });
-        filas = filas.map(c => ({ ...c, estado: procesada(c) ? c.estado : ESTADO.PENDIENTE, registrado: c.ts && origen === 'actual' ? new Date(c.ts).toLocaleString('es-SV') : c.registrado }));
+        if (origen !== 'actual') filas = filas.map(c => estadoVivo(c, {}, null));
+        filas = filas.map(c => ({ ...c, estado: procesada(c) ? c.estado : ESTADO.PENDIENTE, registrado: c.ts && origen === 'actual' ? new Date(c.ts).toLocaleString('es-SV') : c.registrado,
+          trHora: c.trHora || (c.trTs ? new Date(c.trTs).toLocaleString('es-SV') : ''), trRecibidoHora: c.trRecibidoHora || (c.trRecibidoTs ? new Date(c.trRecibidoTs).toLocaleString('es-SV') : '') }));
         if (mod) filas = filas.filter(c => c.modalidad === mod);
+        if (sede) filas = filas.filter(c => c.sedeActual === sede);
         const titulo = origen === 'actual' ? 'Turno actual · ' + new Date().toLocaleDateString('es-SV', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
           : `Historial del ${$('#rp-desde').value.split('-').reverse().join('/')} al ${$('#rp-hasta').value.split('-').reverse().join('/')}`;
-        S.reporte = { filas, titulo: titulo + (mod ? ' · ' + mod : ''), autor: $('#rp-autor').value.trim() };
+        S.reporte = { filas, titulo: titulo + (sede ? ' · ' + SEDES[sede].nombre : '') + (mod ? ' · ' + mod : ''), autor: $('#rp-autor').value.trim() };
         pintarReporte();
       } catch (err) {
         toast('No se pudo obtener los datos del reporte.', 'error');
@@ -961,7 +1194,7 @@
 
     $('#rp-csv').addEventListener('click', () => {
       if (!S.reporte) return;
-      const cols = ['expediente', 'paciente', 'estudio', 'modalidad', 'equipo', 'ubicacion', 'fecha', 'hora', 'estado', 'motivo', 'comentario', 'tecnico', 'registrado'];
+      const cols = ['expediente', 'paciente', 'estudio', 'modalidad', 'equipo', 'sedeActual', 'ubicacion', 'fecha', 'hora', 'estado', 'motivo', 'comentario', 'tecnico', 'registrado', 'trDe', 'trA', 'trMotivo', 'trJust', 'trPor', 'trHora', 'trRecibido', 'trRecibidoHora'];
       const csv = '﻿' + [cols.join(';')].concat(S.reporte.filas.map(c => cols.map(k => `"${String(c[k] ?? '').replace(/"/g, '""')}"`).join(';'))).join('\r\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -1012,12 +1245,30 @@
         <div><h2 class="rojo">Motivos de inasistencia</h2>${Object.keys(r.motivos).length ? `<table><thead><tr><th>Motivo</th><th>Pacientes</th><th>%</th></tr></thead><tbody>${Object.keys(r.motivos).sort((a, b) => r.motivos[b] - r.motivos[a]).map(m => `<tr><td>${esc(m)}</td><td>${r.motivos[m]}</td><td>${(r.motivos[m] / r.aus.length * 100).toFixed(1)}%</td></tr>`).join('')}</tbody></table>` : '<p class="vacio">Sin inasistencias.</p>'}</div>
         <div><h2 class="azul">Por modalidad</h2><table><thead><tr><th>Modalidad</th><th>Asist.</th><th>No asist.</th><th>Pend.</th></tr></thead><tbody>${Object.keys(r.mods).sort().map(m => `<tr><td>${esc(m)}</td><td>${r.mods[m][0]}</td><td>${r.mods[m][1]}</td><td>${r.mods[m][2]}</td></tr>`).join('')}</tbody></table></div>
       </div>
+      ${htmlImpresionSedes(filas)}
       <h2 class="rojo">Pacientes que NO asistieron (${r.aus.length})</h2>${tabla(r.aus, true, true)}
       <h2 class="verde">Pacientes que asistieron (${r.asi.length})</h2>${tabla(r.asi, false, true)}
       ${r.pen.length ? `<h2 class="ambar">Pacientes sin registrar (${r.pen.length})</h2>${tabla(r.pen, false, false)}` : ''}
+      ${htmlImpresionTraslados(filas)}
       <div class="firma"><div>Elaborado por</div><div>Vo. Bo. Jefatura de Imagenología</div></div>
       <p class="pie">Nuevo Hospital Rosales · Red Nacional de Hospitales · Documento generado por el sistema de control de Imagenología</p>
       </body></html>`;
+    }
+
+    /** Bloques extra del PDF: por sede, uso de equipos y traslados. */
+    function htmlImpresionSedes(filas) {
+      const fila = k => { const de = filas.filter(c => c.sedeActual === k); const n = e => de.filter(c => c.estado === e).length; return `<tr><td>${SEDES[k].nombre}</td><td>${de.length}</td><td>${n(ESTADO.ASISTIO)}</td><td>${n(ESTADO.AUSENTE)}</td><td>${de.length - n(ESTADO.ASISTIO) - n(ESTADO.AUSENTE)}</td></tr>`; };
+      const eq = resumenEquipos(filas);
+      return `<div class="dos">
+        <div><h2 class="azul">Por sede</h2><table><thead><tr><th>Sede</th><th>Citas</th><th>Asist.</th><th>No asist.</th><th>Pend.</th></tr></thead><tbody>${fila('F1')}${fila('CENTRAL')}</tbody></table>
+          <h2 class="azul">Tipos de estudio realizados</h2><table><thead><tr><th>Tipo</th><th>Realizados</th><th>Agendados</th></tr></thead><tbody>${eq.tipos.map(t => `<tr><td>${t.nombre}</td><td>${t.realizados}</td><td>${t.total}</td></tr>`).join('')}</tbody></table></div>
+        <div><h2 class="azul">Uso de equipos</h2><table><thead><tr><th>Equipo</th><th>Realiz.</th><th>No realiz.</th><th>Pend.</th></tr></thead><tbody>${eq.equipos.map(e => `<tr><td>${esc(e.nombre)}</td><td>${e.hechos}</td><td>${e.ausentes}</td><td>${e.pendientes}</td></tr>`).join('')}</tbody></table></div>
+      </div>`;
+    }
+    function htmlImpresionTraslados(filas) {
+      const tr = filas.filter(c => c.trDe && c.trA);
+      if (!tr.length) return '';
+      return `<h2 style="background:#7C3AED">Traslados entre sedes (${tr.length})</h2><table><thead><tr><th>#</th><th>Paciente</th><th>Estudio</th><th>De → A</th><th>Motivo / justificación</th><th>Envió</th><th>Recibió</th></tr></thead><tbody>${tr.map((c, i) => `<tr><td>${i + 1}</td><td>${esc(c.paciente)}<br><small>${esc(c.expediente)}</small></td><td>${esc(c.estudio)}</td><td>${SEDES[c.trDe] ? SEDES[c.trDe].corto : ''} → ${SEDES[c.trA] ? SEDES[c.trA].corto : ''}</td><td><b>${esc(c.trMotivo)}</b><br>${esc(c.trJust)}</td><td>${esc(c.trPor)}<br><small>${esc(c.trHora)}</small></td><td>${esc(c.trRecibido || 'Sin confirmar')}<br><small>${esc(c.trRecibidoHora || '')}</small></td></tr>`).join('')}</tbody></table>`;
     }
 
     /* ── Administración: carga del Excel ──────────────────────────────── */
@@ -1097,6 +1348,7 @@
         if (!p.hora) { const m = p.fecha.match(/\d{1,2}:\d{2}(\s?[ap]\.?\s?m\.?)?/i); if (m) p.hora = m[0]; }
         if (p.fecha) p.fecha = p.fecha.replace(/\s+\d{1,2}:\d{2}.*$/, '');
         p.modalidad = detectarModalidad(p.equipo + ' ' + p.estudio);
+        p.sede = sedeDe(p);
         return p;
       }).filter(p => p.expediente && p.paciente && !/expediente/i.test(p.expediente));
     }
@@ -1108,15 +1360,16 @@
       $('#vp-total').textContent = pacientes.length;
       $('#vp-n').textContent = pacientes.length;
       const cuenta = {}; pacientes.forEach(p => { cuenta[p.modalidad] = (cuenta[p.modalidad] || 0) + 1; });
+      $('#vp-sedes').innerHTML = ['F1', 'CENTRAL'].map(k => `<span class="insignia !text-xs !px-3 !py-1" style="background:${SEDES[k].grad};color:#fff">${icono(SEDES[k].icono, 'w-3.5 h-3.5')} ${SEDES[k].nombre} <b class="num">${pacientes.filter(p => p.sede === k).length}</b></span>`).join('');
       $('#vp-modalidades').innerHTML = Object.keys(cuenta).sort().map(m => { const md = modalidad(m); return `<span class="insignia" style="background:${md.color}22;color:${md.color}">${icono(md.icono, 'w-3 h-3')} ${esc(m)} <b class="num">${cuenta[m]}</b></span>`; }).join('');
       const cab = S.carga.filas[S.carga.encabezado] || [];
       const ancho = Math.max(...S.carga.filas.slice(0, 40).map(f => f.length));
       const opciones = ['<option value="">— No usar —</option>'].concat(Array.from({ length: ancho }, (_, j) => `<option value="${j}">${String.fromCharCode(65 + (j % 26))}${j >= 26 ? Math.floor(j / 26) : ''} · ${esc(String(cab[j] || '').slice(0, 24) || 'sin título')}</option>`)).join('');
       $('#vp-mapeo').innerHTML = CAMPOS.map(([campo, etiqueta]) => `<label class="text-xs"><span class="font-bold tenue uppercase tracking-wider">${etiqueta}</span><select data-campo="${campo}" class="campo mt-1 !py-2 text-xs">${opciones}</select></label>`).join('');
       $$('#vp-mapeo select').forEach(s => { s.value = S.carga.columnas[s.dataset.campo] ?? ''; });
-      $('#vp-cuerpo').innerHTML = pacientes.slice(0, 50).map(p => { const md = modalidad(p.modalidad); return `<tr><td class="num text-cyan-500 font-bold">${esc(p.expediente)}</td><td class="font-bold uppercase">${esc(p.paciente)}</td><td>${esc(p.estudio)}</td><td>${esc(p.equipo)}</td><td><span class="insignia" style="background:${md.color}22;color:${md.color}">${esc(p.modalidad)}</span></td><td>${esc(p.ubicacion)}</td><td class="num">${esc(p.hora)}</td></tr>`; }).join('')
-        + (pacientes.length > 50 ? `<tr><td colspan="7" class="text-center tenue text-xs">… y ${pacientes.length - 50} más</td></tr>` : '')
-        + (!pacientes.length ? '<tr><td colspan="7" class="text-center text-rose-500 py-6 font-semibold">No se encontraron pacientes. Revisa el mapeo de columnas.</td></tr>' : '');
+      $('#vp-cuerpo').innerHTML = pacientes.slice(0, 50).map(p => { const md = modalidad(p.modalidad); return `<tr><td class="num text-cyan-500 font-bold">${esc(p.expediente)}</td><td class="font-bold uppercase">${esc(p.paciente)}</td><td>${esc(p.estudio)}</td><td>${esc(p.equipo)}</td><td><span class="insignia" style="background:${md.color}22;color:${md.color}">${esc(p.modalidad)}</span></td><td>${insigniaSede(p.sede)}</td><td>${esc(p.ubicacion)}</td><td class="num">${esc(p.hora)}</td></tr>`; }).join('')
+        + (pacientes.length > 50 ? `<tr><td colspan="8" class="text-center tenue text-xs">… y ${pacientes.length - 50} más</td></tr>` : '')
+        + (!pacientes.length ? '<tr><td colspan="8" class="text-center text-rose-500 py-6 font-semibold">No se encontraron pacientes. Revisa el mapeo de columnas.</td></tr>' : '');
       $('#vp-cargar').disabled = !pacientes.length;
       refrescarIconos();
       gsap.fromTo('#vista-previa', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: .5 });
@@ -1161,6 +1414,7 @@
           if (!r.exito) return toast(r.mensaje, 'aviso');
           await db.ref('pacientes_hoy').remove();
           await db.ref('logs').remove();
+          await db.ref('traslados').remove().catch(() => {});
           await db.ref('sistema/recargar').set(Date.now());
           S.agenda = []; S.vivo = {}; actualizarTodo();
           toast(r.mensaje, 'ok', { duracion: 8000 });

@@ -1,0 +1,731 @@
+<style>
+  /* ═══════════ TRASLADOS ENTRE SEDES ═══════════ */
+  .tr-capa { position: fixed; inset: 0; z-index: 85; display: none; align-items: center; justify-content: center; padding: 1rem; background: rgba(40, 4, 12, .72); }
+  .tr-capa.abierto { display: flex; }
+  .tr-caja { width: 100%; max-width: 40rem; max-height: 92vh; overflow-y: auto; border-radius: 1.75rem; background: var(--fondo); border: 2px solid #F43F5E; box-shadow: 0 0 0 6px rgba(244, 63, 94, .18), 0 30px 80px -20px rgba(244, 63, 94, .7); }
+  .tr-cabeza { background: linear-gradient(120deg, #E11D48, #F97316 55%, #E11D48); background-size: 220% 100%; animation: trFranja 3.2s linear infinite; color: #fff; }
+  @keyframes trFranja { to { background-position: -220% 0; } }
+  .tr-sirena { flex-shrink: 0; width: 3.5rem; height: 3.5rem; border-radius: 1.1rem; display: grid; place-items: center; background: rgba(255, 255, 255, .2); position: relative; }
+  .tr-sirena::after { content: ''; position: absolute; inset: -6px; border-radius: 1.4rem; border: 2px solid rgba(255, 255, 255, .7); animation: pulsoVivo 1.4s ease-out infinite; }
+  .tr-item { border: 1px solid rgba(244, 63, 94, .35); border-radius: 1.25rem; padding: 1rem; background: rgba(244, 63, 94, .05); }
+  .tr-ruta { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+  .tr-flecha { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 999px; background: rgba(244, 63, 94, .15); color: #F43F5E; }
+
+  #tr-banner { position: fixed; left: 50%; top: .6rem; z-index: 75; transform: translateX(-50%); display: none; align-items: center; gap: .75rem; padding: .55rem .6rem .55rem 1rem; border-radius: 999px; color: #fff; font-weight: 800; font-size: .85rem;
+    background: linear-gradient(120deg, #E11D48, #F97316 50%, #E11D48); background-size: 220% 100%; animation: trFranja 2.4s linear infinite; box-shadow: 0 14px 40px -10px rgba(225, 29, 72, .85); max-width: calc(100vw - 1.5rem); }
+  #tr-banner.visible { display: flex; }
+  #tr-banner button { background: rgba(255, 255, 255, .22); border-radius: 999px; padding: .35rem .8rem; font-weight: 800; font-size: .75rem; white-space: nowrap; }
+  #tr-banner button:hover { background: rgba(255, 255, 255, .35); }
+
+  .motivo-tr { border: 1px solid var(--borde); border-radius: 1rem; padding: .7rem; display: flex; gap: .6rem; align-items: center; text-align: left; font-size: .8rem; font-weight: 600; transition: all .2s ease; }
+  .motivo-tr:hover { border-color: rgba(139, 92, 246, .55); background: rgba(139, 92, 246, .05); }
+  .motivo-tr.activo { border-color: #8B5CF6; background: linear-gradient(135deg, rgba(139, 92, 246, .18), rgba(79, 70, 229, .08)); box-shadow: 0 8px 22px -12px rgba(139, 92, 246, .9); }
+  .motivo-tr .ic { width: 2rem; height: 2rem; border-radius: .7rem; display: grid; place-items: center; background: rgba(139, 92, 246, .14); color: #8B5CF6; flex-shrink: 0; }
+  .motivo-tr.activo .ic { background: #8B5CF6; color: #fff; }
+
+  /* Cinta en la tarjeta del paciente trasladado */
+  .tr-cinta { border-radius: 1rem; padding: .6rem .75rem; font-size: .75rem; }
+  .tr-cinta.entrante { background: linear-gradient(135deg, rgba(244, 63, 94, .14), rgba(249, 115, 22, .10)); border: 1px solid rgba(244, 63, 94, .45); }
+  .tr-cinta.recibido { background: rgba(139, 92, 246, .10); border: 1px solid rgba(139, 92, 246, .35); }
+  .tarjeta.tr-pendiente { animation: trLatido 1.6s ease-in-out infinite; }
+  @keyframes trLatido { 0%, 100% { box-shadow: 0 0 0 2px rgba(244, 63, 94, .9), 0 18px 40px -18px rgba(244, 63, 94, .8); } 50% { box-shadow: 0 0 0 5px rgba(244, 63, 94, .35), 0 18px 40px -18px rgba(244, 63, 94, .4); } }
+
+  /* ═══════════ USO DE EQUIPOS ═══════════ */
+  .eq-barra { height: .55rem; border-radius: 999px; overflow: hidden; display: flex; background: rgba(0, 178, 227, .10); }
+  .eq-barra > div { height: 100%; width: 0; }
+  .eq-tipo { border: 1px solid var(--borde); border-radius: 1.25rem; padding: 1rem; position: relative; overflow: hidden; }
+  .eq-tipo.cero { opacity: .45; }
+  .eq-tarjeta { border-radius: 1.5rem; padding: 1.1rem; position: relative; overflow: hidden; }
+  .eq-tarjeta .franja { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
+
+  /* Todo lo de "Uso de equipos" se puede tocar para ver los pacientes */
+  [data-eq] { cursor: pointer; transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s ease, border-color .25s ease; }
+  [data-eq]:hover { transform: translateY(-3px); box-shadow: 0 18px 40px -22px rgba(0, 178, 227, .9); border-color: rgba(0, 178, 227, .45); }
+  [data-eq]:active { transform: translateY(0) scale(.985); }
+  .eq-ver { display: inline-flex; align-items: center; gap: .25rem; font-size: .68rem; font-weight: 800; color: #00B2E3; opacity: .0; transform: translateX(-4px); transition: all .25s ease; }
+  [data-eq]:hover .eq-ver, .eq-tipo .eq-ver, .eq-tarjeta .eq-ver { opacity: 1; transform: none; }
+  tr[data-eq]:hover { transform: none; box-shadow: none; background: rgba(0, 178, 227, .07); }
+  .eq-linea { border-radius: .5rem; padding: .15rem .35rem; margin: 0 -.35rem; }
+  .eq-linea:hover { background: rgba(0, 178, 227, .10); transform: none !important; box-shadow: none !important; }
+
+  /* Cajón con los pacientes */
+  #eqd-velo { position: fixed; inset: 0; z-index: 70; background: rgba(3, 10, 20, .55); display: none; }
+  #eqd { position: fixed; top: 0; right: 0; bottom: 0; z-index: 71; width: min(100vw, 40rem); display: flex; flex-direction: column; background: var(--fondo); border-left: 1px solid var(--borde); box-shadow: -30px 0 80px -30px rgba(0, 0, 0, .8); }
+  #eqd .cab { position: relative; overflow: hidden; color: #fff; }
+  #eqd .cab::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 90% 0%, rgba(255, 255, 255, .3), transparent 55%); pointer-events: none; }
+  .eqd-tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: .1rem; padding: .55rem .4rem; border-radius: .9rem; font-size: .7rem; font-weight: 800; color: var(--tenue); transition: all .2s ease; }
+  .eqd-tab b { font-family: 'JetBrains Mono', monospace; font-size: 1.15rem; line-height: 1.1; }
+  .eqd-tab.activa { background: var(--tarjeta); color: var(--texto); box-shadow: 0 8px 20px -12px rgba(0, 0, 0, .7), inset 0 0 0 1px var(--borde); }
+  .eqd-px { border: 1px solid var(--borde); border-radius: 1.1rem; padding: .8rem .9rem; display: flex; gap: .8rem; align-items: flex-start; background: var(--tarjeta); }
+  .eqd-px .hora { width: 3.6rem; flex-shrink: 0; text-align: center; border-radius: .8rem; padding: .35rem 0; font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: .85rem; }
+</style>
+
+<script>
+  /* ==========================================================================
+   *  TRASLADOS ENTRE SEDES · alertas solo para la sede que recibe
+   *  Firebase: /traslados/{idCita} = { de, a, area, motivo, justificacion, por, ts,
+   *            expediente, paciente, estudio, equipo, modalidad, hora,
+   *            recibido_por, recibido_ts }
+   *  La hoja guarda el registro oficial (trasladarPaciente / confirmarTraslado).
+   * ========================================================================== */
+
+  const MOTIVOS_TRASLADO = [
+    { valor: 'Sede saturada / sin cupo',             icono: 'users-round' },
+    { valor: 'Equipo en falla o mantenimiento',      icono: 'wrench' },
+    { valor: 'El estudio se hace en la otra sede',   icono: 'map-pin' },
+    { valor: 'Indicación del radiólogo / médico',    icono: 'stethoscope' },
+    { valor: 'Paciente prioritario / urgente',       icono: 'siren' },
+    { valor: 'Otro',                                 icono: 'message-square-more' }
+  ];
+
+  const TR = {
+    sede: null, lista: {}, inicio: Date.now(), activo: false,
+    vistos: new Set(), avisados: new Set(), silencio: false,
+    alCambiar: null, buscarCita: null, cita: null, motivo: null,
+    audio: null, timerSonido: null, timerTitulo: null, tituloBase: document.title, fbError: false
+  };
+
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="tr-banner" role="alert">
+      <span class="grid place-items-center w-7 h-7 rounded-full bg-white/25">${icono('siren', 'w-4 h-4')}</span>
+      <span id="tr-banner-txt" class="truncate"></span>
+      <button type="button" id="tr-banner-ver">Ver</button>
+    </div>
+
+    <div id="tr-alerta" class="tr-capa">
+      <div id="tr-alerta-caja" class="tr-caja">
+        <div class="tr-cabeza p-5 sm:p-6 flex items-center gap-4">
+          <div class="tr-sirena">${icono('siren', 'w-7 h-7')}</div>
+          <div class="min-w-0">
+            <p class="text-[11px] font-black tracking-[.3em] uppercase opacity-90">Alerta de traslado</p>
+            <h3 class="font-display font-black text-2xl leading-tight">Paciente enviado a tu sede</h3>
+            <p id="tr-alerta-sub" class="text-sm font-semibold opacity-90"></p>
+          </div>
+        </div>
+        <div id="tr-alerta-lista" class="p-5 space-y-3"></div>
+        <div class="px-5 pb-5 flex flex-wrap gap-2">
+          <button type="button" id="tr-silenciar" class="btn btn-fantasma flex-1">${icono('volume-x', 'w-4 h-4')} Silenciar</button>
+          <button type="button" id="tr-despues" class="btn btn-fantasma flex-1">${icono('minimize-2', 'w-4 h-4')} Ver después</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tr-modal" class="capa-modal">
+      <div id="tr-modal-caja" class="vidrio rounded-[1.75rem] w-full max-w-2xl max-h-[92vh] overflow-y-auto">
+        <div class="p-6 sm:p-7 border-b" style="border-color:var(--borde)">
+          <div class="flex items-start gap-4">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-400 to-indigo-700 grid place-items-center text-white shrink-0 shadow-lg shadow-violet-500/40">${icono('arrow-right-left', 'w-6 h-6')}</div>
+            <div class="min-w-0">
+              <h3 class="font-display font-black text-xl">Trasladar paciente a otra sede</h3>
+              <p id="tr-m-paciente" class="font-bold text-violet-500 uppercase truncate"></p>
+              <p id="tr-m-detalle" class="text-xs tenue mt-0.5"></p>
+            </div>
+            <button type="button" id="tr-m-cerrar" class="ml-auto btn btn-fantasma !p-2 !rounded-full">${icono('x', 'w-4 h-4')}</button>
+          </div>
+          <div id="tr-m-ruta" class="tr-ruta mt-5 justify-center"></div>
+        </div>
+        <div class="p-6 sm:p-7">
+          <p class="text-xs font-bold uppercase tracking-widest tenue mb-3">Motivo del traslado</p>
+          <div id="tr-m-motivos" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+          <label class="block mt-5 text-xs font-bold uppercase tracking-widest tenue">Sala / equipo de destino <span class="normal-case tracking-normal font-medium">(opcional)</span></label>
+          <input id="tr-m-area" class="campo mt-2 text-sm" maxlength="80" placeholder="Ej.: USG sala 2, TAC Central…" autocomplete="off">
+          <label class="block mt-4 text-xs font-bold uppercase tracking-widest tenue">Justificación <span class="normal-case tracking-normal font-bold text-rose-500">(obligatoria)</span></label>
+          <textarea id="tr-m-just" rows="3" maxlength="300" class="campo mt-2 resize-none text-sm" placeholder="¿Por qué se envía? Quién lo autorizó, cupos, estado del equipo, etc."></textarea>
+          <div class="flex justify-between text-[11px] tenue mt-1"><span id="tr-m-error" class="text-rose-500 font-semibold"></span><span><span id="tr-m-cont">0</span>/300</span></div>
+          <div class="flex gap-3 mt-6">
+            <button type="button" id="tr-m-cancelar" class="btn btn-fantasma flex-1">Cancelar</button>
+            <button type="button" id="tr-m-enviar" class="btn btn-primario flex-[2] !bg-gradient-to-br !from-violet-500 !to-indigo-700">${icono('send', 'w-5 h-5')} <span>Enviar paciente</span></button>
+          </div>
+        </div>
+      </div>
+    </div>`);
+
+  /* ── Sonido de alerta (Web Audio, sin archivos) ── */
+  function desbloquearAudio() {
+    try {
+      if (!TR.audio) TR.audio = new (window.AudioContext || window.webkitAudioContext)();
+      if (TR.audio.state === 'suspended') TR.audio.resume();
+    } catch (e) {}
+  }
+  // El navegador solo permite sonido después de un toque: se prepara en el primero.
+  document.addEventListener('pointerdown', desbloquearAudio, { once: true, capture: true });
+
+  function sonarAlerta() {
+    if (TR.silencio) return;
+    try {
+      desbloquearAudio();
+      const ctx = TR.audio; if (!ctx) return;
+      const t0 = ctx.currentTime + .02;
+      [0, .2, .4, .85, 1.05, 1.25].forEach((d, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.value = i % 3 === 2 ? 1320 : 880;
+        g.gain.setValueAtTime(.0001, t0 + d);
+        g.gain.exponentialRampToValueAtTime(.4, t0 + d + .02);
+        g.gain.exponentialRampToValueAtTime(.0001, t0 + d + .17);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t0 + d); o.stop(t0 + d + .18);
+      });
+    } catch (e) {}
+    try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
+  }
+
+  /* ── Escucha en vivo ── */
+  function iniciarTraslados({ sede, alCambiar, buscarCita }) {
+    TR.sede = sede; TR.alCambiar = alCambiar; TR.buscarCita = buscarCita;
+    TR.inicio = Date.now(); TR.vistos = new Set(); TR.avisados = new Set(); TR.silencio = false;
+    if (TR.activo) return revisarTraslados();
+    TR.activo = true;
+    db.ref('traslados').on('value', (s) => {
+      TR.lista = s.val() || {};
+      TR.fbError = false;
+      revisarTraslados();
+      TR.alCambiar && TR.alCambiar(TR.lista);
+    }, () => { TR.fbError = true; });
+  }
+
+  function cambiarSedeTraslados(sede) {
+    TR.sede = sede; TR.vistos = new Set(); TR.silencio = false;
+    revisarTraslados();
+  }
+
+  function detenerTraslados() {
+    db.ref('traslados').off();
+    TR.activo = false; TR.lista = {}; TR.sede = null;
+    clearInterval(TR.timerSonido); TR.timerSonido = null;
+    clearInterval(TR.timerTitulo); TR.timerTitulo = null;
+    document.title = TR.tituloBase;
+    $('#tr-banner').classList.remove('visible');
+    $('#tr-alerta').classList.remove('abierto');
+    if ($('#tr-modal').classList.contains('abierto')) cerrarModalTraslado();
+  }
+
+  /** ¿La cita sigue pendiente? (si ya se atendió, la alerta ya no hace falta) */
+  function citaSigue(id) {
+    const c = TR.buscarCita && TR.buscarCita(id);
+    return !c || !(c.estado === ESTADO.ASISTIO || c.estado === ESTADO.AUSENTE);
+  }
+
+  /** Traslados hacia MI sede que nadie ha confirmado todavía. */
+  function trasladosEntrantes() {
+    if (!TR.sede) return [];
+    return Object.keys(TR.lista)
+      .map(id => ({ id, ...TR.lista[id] }))
+      .filter(t => t.a === TR.sede && !t.recibido_por && citaSigue(t.id))
+      .sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  }
+
+  function revisarTraslados() {
+    const pend = trasladosEntrantes();
+    const nuevos = pend.filter(t => !TR.vistos.has(t.id));
+    nuevos.forEach(t => TR.vistos.add(t.id));
+
+    // Banner fijo mientras haya pendientes de recibir.
+    const banner = $('#tr-banner');
+    if (pend.length) {
+      $('#tr-banner-txt').textContent = pend.length === 1
+        ? `Traslado entrante: ${pend[0].paciente} · desde ${SEDES[pend[0].de] ? SEDES[pend[0].de].corto : '—'}`
+        : `${pend.length} pacientes trasladados a tu sede sin recibir`;
+      if (!banner.classList.contains('visible')) {
+        banner.classList.add('visible');
+        gsap.fromTo(banner, { y: -60, opacity: 0 }, { y: 0, opacity: 1, duration: .6, ease: 'back.out(1.8)' });
+      }
+    } else banner.classList.remove('visible');
+
+    // Ventana grande solo cuando llega uno nuevo.
+    if (nuevos.length) { TR.silencio = false; abrirAlerta(); sonarAlerta(); }
+    else if ($('#tr-alerta').classList.contains('abierto')) pintarAlerta();
+    if ($('#tr-alerta').classList.contains('abierto') && !pend.length) cerrarAlerta();
+
+    // Repetir sonido y parpadear el título mientras falte confirmar.
+    if (pend.length && !TR.timerSonido) TR.timerSonido = setInterval(() => { if (trasladosEntrantes().length) sonarAlerta(); }, 45000);
+    if (!pend.length && TR.timerSonido) { clearInterval(TR.timerSonido); TR.timerSonido = null; }
+    if (pend.length && !TR.timerTitulo) {
+      let on = false;
+      TR.timerTitulo = setInterval(() => { on = !on; document.title = on ? `🔴 (${trasladosEntrantes().length}) Traslado entrante` : TR.tituloBase; }, 1200);
+    }
+    if (!pend.length && TR.timerTitulo) { clearInterval(TR.timerTitulo); TR.timerTitulo = null; document.title = TR.tituloBase; }
+
+    // Aviso para quien envió: la otra sede ya lo recibió.
+    Object.keys(TR.lista).forEach(id => {
+      const t = TR.lista[id];
+      if (t.por === SESION.nombre && t.recibido_por && (t.recibido_ts || 0) > TR.inicio && !TR.avisados.has(id)) {
+        TR.avisados.add(id);
+        toast(`${SEDES[t.a] ? SEDES[t.a].corto : 'La otra sede'} recibió a ${t.paciente} (${t.recibido_por}).`, 'ok', { duracion: 6000 });
+      }
+    });
+  }
+
+  function htmlRuta(de, a, grande) {
+    const pill = (s) => SEDES[s] ? `<span class="insignia ${grande ? '!text-sm !px-3 !py-1.5' : ''}" style="background:${SEDES[s].color}22;color:${SEDES[s].color}">${icono(SEDES[s].icono, grande ? 'w-4 h-4' : 'w-3 h-3')} ${SEDES[s].corto}</span>` : '<span class="insignia tenue">—</span>';
+    return `${pill(de)}<span class="tr-flecha">${icono('arrow-right', 'w-4 h-4')}</span>${pill(a)}`;
+  }
+
+  function pintarAlerta() {
+    const pend = trasladosEntrantes();
+    $('#tr-alerta-sub').textContent = `${SEDES[TR.sede].nombre} · ${pend.length} por recibir`;
+    $('#tr-alerta-lista').innerHTML = pend.map(t => `
+      <div class="tr-item">
+        <div class="flex flex-col-reverse sm:flex-row sm:items-start gap-2 sm:gap-3">
+          <div class="min-w-0 flex-1">
+            <p class="text-[11px] font-bold tenue tracking-widest uppercase">Exp. <span class="num text-rose-500">${esc(t.expediente)}</span> · ${esc(t.hora || '')}</p>
+            <p class="font-display font-black text-lg uppercase leading-tight">${esc(t.paciente)}</p>
+            <p class="text-sm font-semibold mt-0.5">${esc(t.estudio || '')}</p>
+            ${t.equipo ? `<p class="text-xs tenue">${icono('monitor', 'w-3 h-3 inline')} ${esc(t.equipo)}</p>` : ''}
+          </div>
+          <div class="tr-ruta shrink-0">${htmlRuta(t.de, t.a)}</div>
+        </div>
+        <div class="mt-3 rounded-xl p-3 text-sm" style="background:rgba(244,63,94,.08)">
+          <p class="font-bold text-rose-500">${icono('message-square-warning', 'w-4 h-4 inline')} ${esc(t.motivo)}</p>
+          <p class="mt-1">“${esc(t.justificacion)}”</p>
+          ${t.area ? `<p class="text-xs mt-1"><b>Destino:</b> ${esc(t.area)}</p>` : ''}
+          <p class="text-xs tenue mt-1">Enviado por <b>${esc(t.por)}</b> a las ${t.ts ? horaDe(t.ts) : '—'}</p>
+        </div>
+        <button type="button" data-recibir="${esc(t.id)}" class="btn btn-exito w-full mt-3 !py-3">${icono('hand-helping', 'w-5 h-5')} Recibido · lo atendemos aquí</button>
+      </div>`).join('');
+  }
+
+  function abrirAlerta() {
+    if (!trasladosEntrantes().length) return;
+    pintarAlerta();
+    const capa = $('#tr-alerta');
+    if (capa.classList.contains('abierto')) {
+      gsap.fromTo('#tr-alerta-lista > .tr-item:last-child', { scale: .9, opacity: 0 }, { scale: 1, opacity: 1, duration: .5, ease: 'back.out(2)' });
+      return;
+    }
+    capa.classList.add('abierto');
+    gsap.fromTo(capa, { opacity: 0 }, { opacity: 1, duration: .25 });
+    gsap.fromTo('#tr-alerta-caja', { y: 60, scale: .88, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: .6, ease: 'back.out(1.6)' });
+    gsap.fromTo('#tr-alerta .tr-sirena', { rotate: -18 }, { rotate: 18, duration: .12, repeat: 7, yoyo: true, ease: 'sine.inOut', onComplete: () => gsap.set('#tr-alerta .tr-sirena', { rotate: 0 }) });
+  }
+  function cerrarAlerta() {
+    gsap.to('#tr-alerta-caja', { y: 30, scale: .95, opacity: 0, duration: .22, ease: 'power2.in', onComplete: () => $('#tr-alerta').classList.remove('abierto') });
+  }
+  $('#tr-banner-ver').addEventListener('click', () => { abrirAlerta(); });
+  $('#tr-despues').addEventListener('click', cerrarAlerta);
+  $('#tr-silenciar').addEventListener('click', () => { TR.silencio = true; toast('Sonido silenciado hasta el próximo traslado.', 'info'); cerrarAlerta(); });
+  $('#tr-alerta').addEventListener('click', (e) => {
+    if (e.target.id === 'tr-alerta') return cerrarAlerta();
+    const b = e.target.closest('[data-recibir]'); if (b) recibirTraslado(b.dataset.recibir, b);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if ($('#tr-modal').classList.contains('abierto')) cerrarModalTraslado();
+    else if ($('#tr-alerta').classList.contains('abierto')) cerrarAlerta();
+  });
+
+  /** La sede que recibe confirma (apaga la alerta para todos los de esa sede). */
+  async function recibirTraslado(id, boton) {
+    const t = TR.lista[id]; if (!t) return;
+    if (boton) { const r = boton.getBoundingClientRect(); explosion(r.left + r.width / 2, r.top + r.height / 2, '#10B981', 20); boton.disabled = true; }
+    let ok = true;
+    try {
+      const r = await db.ref('traslados/' + id).transaction(a => {
+        if (!a || a.recibido_por) return; // ya no existe o ya lo confirmó otro
+        return { ...a, recibido_por: SESION.nombre, recibido_ts: Date.now() };
+      });
+      if (!r.committed) { const v = r.snapshot.val(); toast(v && v.recibido_por ? `Ya lo había recibido ${v.recibido_por}.` : 'Este traslado ya no está activo.', 'info'); return; }
+    } catch (e) {
+      ok = false;
+      TR.lista[id] = { ...t, recibido_por: SESION.nombre, recibido_ts: Date.now() }; // al menos en esta pantalla
+      revisarTraslados(); TR.alCambiar && TR.alCambiar(TR.lista);
+    }
+    db.ref('logs').push({ tecnico: SESION.nombre, accion: 'Recibió', id, expediente: t.expediente, paciente: t.paciente, estudio: t.estudio, modalidad: t.modalidad || '', observacion: `Traslado ${SEDES[t.de] ? SEDES[t.de].corto : ''} → ${SEDES[t.a] ? SEDES[t.a].corto : ''}`, tiempo: Date.now() }).catch(() => {});
+    api('confirmarTraslado', id).catch(() => toast('La confirmación no llegó a la hoja; el supervisor la verá en vivo.', 'aviso'));
+    toast(`${t.paciente} recibido en ${SEDES[t.a] ? SEDES[t.a].corto : 'tu sede'}.`, ok ? 'ok' : 'aviso');
+  }
+
+  /* ── Modal para enviar ── */
+  $('#tr-m-motivos').innerHTML = MOTIVOS_TRASLADO.map(m => `<button type="button" class="motivo-tr" data-motivo="${esc(m.valor)}"><span class="ic">${icono(m.icono, 'w-4 h-4')}</span>${esc(m.valor)}</button>`).join('');
+  $('#tr-m-motivos').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-motivo]'); if (!b) return;
+    TR.motivo = b.dataset.motivo;
+    $$('#tr-m-motivos .motivo-tr').forEach(x => x.classList.toggle('activo', x === b));
+    gsap.fromTo(b.querySelector('.ic'), { rotate: -20, scale: .7 }, { rotate: 0, scale: 1, duration: .5, ease: 'back.out(3)' });
+    $('#tr-m-error').textContent = '';
+    $('#tr-m-just').focus();
+  });
+  $('#tr-m-just').addEventListener('input', (e) => { $('#tr-m-cont').textContent = e.target.value.length; $('#tr-m-error').textContent = ''; });
+
+  /** Abre la ventana para trasladar la cita `c` (ya combinada con su estado en vivo). */
+  function abrirTraslado(c) {
+    if (c.estado === ESTADO.ASISTIO || c.estado === ESTADO.AUSENTE) return toast('Este paciente ya fue registrado; no se puede trasladar.', 'aviso');
+    if (c.estado === ESTADO.REVISANDO && c.bloqueado_por && c.bloqueado_por !== SESION.nombre) return toast(`${c.bloqueado_por} está registrando a este paciente.`, 'aviso');
+    TR.cita = c; TR.motivo = null;
+    const destino = otraSede(c.sedeActual);
+    $('#tr-m-paciente').textContent = c.paciente;
+    $('#tr-m-detalle').textContent = `Exp. ${c.expediente} · ${c.estudio || ''}${c.equipo ? ' · ' + c.equipo : ''}${c.hora ? ' · ' + c.hora : ''}`;
+    $('#tr-m-ruta').innerHTML = htmlRuta(c.sedeActual, destino, true);
+    $('#tr-m-enviar span').textContent = `Enviar a ${SEDES[destino].corto}`;
+    $('#tr-m-area').value = ''; $('#tr-m-just').value = ''; $('#tr-m-cont').textContent = '0'; $('#tr-m-error').textContent = '';
+    $$('#tr-m-motivos .motivo-tr').forEach(x => x.classList.remove('activo'));
+    $('#tr-modal').classList.add('abierto');
+    gsap.fromTo('#tr-modal-caja', { y: 60, opacity: 0, scale: .94 }, { y: 0, opacity: 1, scale: 1, duration: .5, ease: 'expo.out' });
+    gsap.fromTo('#tr-m-ruta .tr-flecha', { x: -10 }, { x: 10, duration: .6, repeat: 3, yoyo: true, ease: 'sine.inOut' });
+    gsap.fromTo('#tr-m-motivos .motivo-tr', { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: .35, stagger: .03, delay: .08, ease: 'power3.out', clearProps: 'transform,opacity' });
+  }
+  function cerrarModalTraslado() {
+    TR.cita = null;
+    gsap.to('#tr-modal-caja', { y: 40, opacity: 0, scale: .96, duration: .25, ease: 'power2.in', onComplete: () => $('#tr-modal').classList.remove('abierto') });
+  }
+  $('#tr-m-cerrar').addEventListener('click', cerrarModalTraslado);
+  $('#tr-m-cancelar').addEventListener('click', cerrarModalTraslado);
+  $('#tr-modal').addEventListener('click', (e) => { if (e.target.id === 'tr-modal') cerrarModalTraslado(); });
+
+  $('#tr-m-enviar').addEventListener('click', async () => {
+    const c = TR.cita; if (!c) return;
+    const just = $('#tr-m-just').value.trim(), area = $('#tr-m-area').value.trim();
+    if (!TR.motivo) { $('#tr-m-error').textContent = 'Selecciona el motivo del traslado.'; return gsap.fromTo('#tr-m-motivos', { x: -8 }, { x: 0, duration: .5, ease: 'elastic.out(1, .3)' }); }
+    if (just.length < 10) { $('#tr-m-error').textContent = 'Escribe la justificación (mínimo 10 caracteres).'; return $('#tr-m-just').focus(); }
+    const destino = otraSede(c.sedeActual), motivo = TR.motivo;
+    const previo = TR.lista[c.id] || null;
+    const datos = {
+      de: c.sedeActual, a: destino, area, motivo, justificacion: just, por: SESION.nombre, ts: Date.now(),
+      expediente: c.expediente, paciente: c.paciente, estudio: c.estudio || '', equipo: c.equipo || '', modalidad: c.modalidad || '', hora: c.hora || ''
+    };
+    const r0 = $('#tr-m-enviar').getBoundingClientRect();
+    explosion(r0.left + r0.width / 2, r0.top + r0.height / 2, '#8B5CF6', 18);
+    cerrarModalTraslado();
+
+    let enVivo = true;
+    try { await db.ref('traslados/' + c.id).set(datos); }
+    catch (e) {
+      enVivo = false;
+      TR.lista[c.id] = datos; TR.alCambiar && TR.alCambiar(TR.lista); // al menos en esta pantalla
+      toast('La alerta en vivo no se pudo enviar: falta publicar las reglas nuevas de Firebase (nodo "traslados"). El traslado sí queda en la hoja.', 'error', { duracion: 12000 });
+    }
+    try {
+      const r = await api('trasladarPaciente', c.id, destino, area, motivo, just);
+      if (!r.exito) {
+        if (enVivo) db.ref('traslados/' + c.id).set(previo);
+        else { if (previo) TR.lista[c.id] = previo; else delete TR.lista[c.id]; TR.alCambiar && TR.alCambiar(TR.lista); }
+        return toast(r.mensaje, 'aviso', { duracion: 7000 });
+      }
+    } catch (err) {
+      if (!SESION.token) { if (enVivo) db.ref('traslados/' + c.id).set(previo); return; }
+      toast(`No se pudo guardar el traslado de ${c.expediente} en la hoja. Avísale al supervisor.`, 'error', { duracion: 9000 });
+    }
+    db.ref('logs').push({ tecnico: SESION.nombre, accion: 'Trasladó', id: c.id, expediente: c.expediente, paciente: c.paciente, estudio: c.estudio, modalidad: c.modalidad, observacion: `${SEDES[datos.de].corto} → ${SEDES[destino].corto} · ${motivo} — ${just}`, tiempo: Date.now() }).catch(() => {});
+    toast(`${c.paciente} enviado a ${SEDES[destino].nombre}. Se avisó solo a esa sede.`, 'ok', { duracion: 6000 });
+  });
+
+  /** Tarjeta de traslado para listas (pestaña "Traslados" del técnico). */
+  function htmlItemTraslado(c, miSede) {
+    const entrante = c.trA === miSede;
+    const final = c.estado === ESTADO.ASISTIO ? '<span class="insignia bg-emerald-500/15 text-emerald-500">' + icono('check', 'w-3 h-3') + ' Asistió</span>'
+      : c.estado === ESTADO.AUSENTE ? '<span class="insignia bg-rose-500/15 text-rose-500">' + icono('x', 'w-3 h-3') + ' No asistió</span>' : '';
+    const recepcion = c.trRecibido
+      ? `<span class="insignia bg-violet-500/15 text-violet-500">${icono('hand-helping', 'w-3 h-3')} Recibido por ${esc(c.trRecibido)} · ${horaCorta(c.trRecibidoTs, c.trRecibidoHora)}</span>`
+      : `<span class="insignia bg-rose-500 text-white animate-pulse">${icono('siren', 'w-3 h-3')} Sin recibir</span>`;
+    return `<div class="vidrio rounded-2xl p-4 ${entrante && !c.trRecibido && !final ? 'ring-2 ring-rose-500/70' : ''}">
+      <div class="flex items-start gap-3">
+        <div class="min-w-0 flex-1">
+          <p class="text-[11px] font-bold tenue tracking-widest uppercase">Exp. <span class="num text-cyan-500">${esc(c.expediente)}</span> · ${horaCorta(c.trTs, c.trHora)}</p>
+          <p class="font-bold uppercase truncate">${esc(c.paciente)}</p>
+          <p class="text-xs tenue truncate">${esc(c.estudio)}${c.equipo ? ' · ' + esc(c.equipo) : ''}</p>
+        </div>
+        <div class="tr-ruta shrink-0">${htmlRuta(c.trDe, c.trA)}</div>
+      </div>
+      <p class="text-xs mt-2"><b class="text-violet-500">${esc(c.trMotivo)}</b> — “${esc(c.trJust)}”</p>
+      <p class="text-[11px] tenue mt-1">Envió: ${esc(c.trPor)}${c.trArea ? ' · Destino: ' + esc(c.trArea) : ''}</p>
+      <div class="flex flex-wrap items-center gap-2 mt-2">${recepcion}${final}
+        ${entrante && !c.trRecibido && !final ? `<button type="button" data-recibir-tr="${esc(c.id)}" class="btn btn-exito !py-1.5 !px-3 text-xs ml-auto">${icono('hand-helping', 'w-3.5 h-3.5')} Recibido</button>` : ''}
+      </div>
+    </div>`;
+  }
+  // Botones "Recibido" fuera de la alerta (tarjetas, listas, tabla del supervisor).
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-recibir-tr]'); if (!b) return;
+    e.stopPropagation();
+    recibirTraslado(b.dataset.recibirTr, b);
+  });
+
+  /* ==========================================================================
+   *  USO DE EQUIPOS · estudios realizados (= pacientes que asistieron)
+   * ========================================================================== */
+  const TIPOS_ESTUDIO = [
+    { clave: 'DOPPLER',   nombre: 'Doppler',             icono: 'audio-waveform', color: '#14B8A6', re: /DOPPLER/ },
+    { clave: 'CONTRASTE', nombre: 'Con contraste',       icono: 'droplets',       color: '#8B5CF6', re: /CONTRAST|GADOLINIO/ },
+    { clave: 'PORTATIL',  nombre: 'Portátil',            icono: 'bed',            color: '#F59E0B', re: /PORTATIL/ },
+    { clave: 'ANGIO',     nombre: 'Angiografía / Angio', icono: 'heart-pulse',    color: '#EF4444', re: /ANGIO/ },
+    { clave: 'GUIADO',    nombre: 'Biopsia / guiado',    icono: 'syringe',        color: '#EC4899', re: /BIOPSIA|GUIAD|PUNCION|PAAF|DRENAJE/ },
+    { clave: 'OBSTETRICO', nombre: 'Obstétrico',         icono: 'baby',           color: '#F472B6', re: /OBSTETRIC|FETAL|GESTA|EMBARAZ/ }
+  ];
+
+  function resumenEquipos(lista) {
+    const equipos = {}, estudios = {};
+    const tipos = TIPOS_ESTUDIO.map(t => ({ ...t, realizados: 0, total: 0 }));
+    let hechos = 0, pendientes = 0;
+    lista.forEach(c => {
+      const hecho = c.estado === ESTADO.ASISTIO, aus = c.estado === ESTADO.AUSENTE;
+      const nombre = String(c.equipo || '').trim().toUpperCase() || `SIN EQUIPO · ${c.modalidad || 'OTROS'}`;
+      const e = equipos[nombre] = equipos[nombre] || { nombre, sedes: new Set(), mods: {}, total: 0, hechos: 0, ausentes: 0, pendientes: 0, estudios: {}, doppler: 0 };
+      const texto = sinAcentos(`${c.estudio} ${c.equipo}`).toUpperCase();
+      e.sedes.add(c.sedeActual || c.sede);
+      e.mods[c.modalidad] = (e.mods[c.modalidad] || 0) + 1;
+      e.total++;
+      if (hecho) { e.hechos++; hechos++; } else if (aus) e.ausentes++; else { e.pendientes++; pendientes++; }
+      const est = String(c.estudio || '').trim().toUpperCase() || '(sin estudio)';
+      if (hecho) { e.estudios[est] = (e.estudios[est] || 0) + 1; if (/DOPPLER/.test(texto)) e.doppler++; }
+      const s = estudios[est] = estudios[est] || { nombre: est, modalidad: c.modalidad, total: 0, hechos: 0 };
+      s.total++; if (hecho) s.hechos++;
+      tipos.forEach(t => { if (t.re.test(texto)) { t.total++; if (hecho) t.realizados++; } });
+    });
+    const lEq = Object.values(equipos).map(e => ({ ...e, modalidad: Object.keys(e.mods).sort((a, b) => e.mods[b] - e.mods[a])[0] || 'OTROS', sedes: [...e.sedes] }))
+      .sort((a, b) => b.hechos - a.hechos || b.total - a.total || a.nombre.localeCompare(b.nombre));
+    const lEst = Object.values(estudios).sort((a, b) => b.hechos - a.hechos || b.total - a.total || a.nombre.localeCompare(b.nombre));
+    return { equipos: lEq, estudios: lEst, tipos, hechos, pendientes, total: lista.length, lista };
+  }
+
+  const nombreEquipo = (n) => String(n || '').replace(/^EQU[-\s]*[\d-]+\s*-\s*/i, '').trim() || n;
+
+  function htmlEquipos(r) {
+    EQ.lista = r.lista || [];
+    if (EQD.abierto) setTimeout(() => pintarDetalle(false), 0); // en vivo: el cajón abierto se actualiza
+    if (!r.total) return `<div class="vidrio rounded-3xl p-12 text-center tenue">${icono('monitor-off', 'w-10 h-10 mx-auto opacity-50')}<p class="mt-3">No hay citas cargadas para esta sede.</p></div>`;
+    const enUso = r.equipos.filter(e => e.hechos > 0).length;
+    const doppler = r.tipos.find(t => t.clave === 'DOPPLER');
+    const kpi = (titulo, valor, sub, color, ic, eq) => `<div class="vidrio rounded-3xl p-5 kpi-eq relative overflow-hidden" data-eq="${eq}">
+      <div class="flex items-start justify-between"><p class="text-[11px] font-black uppercase tracking-widest tenue">${titulo}</p><span class="w-10 h-10 rounded-xl grid place-items-center" style="background:${color}22;color:${color}">${icono(ic, 'w-5 h-5')}</span></div>
+      <p class="num font-display font-black text-4xl mt-1" style="color:${color}" data-cifra="${valor}">0</p><p class="text-xs tenue mt-1 flex items-center gap-2">${sub}<span class="eq-ver ml-auto">Ver ${icono('arrow-right', 'w-3 h-3')}</span></p></div>`;
+    const pct = (a, b) => b ? (a / b * 100) : 0;
+    return `
+      <div class="grid grid-cols-2 xl:grid-cols-4 gap-3">
+        ${kpi('Estudios realizados', r.hechos, `de ${r.total} agendados`, '#10B981', 'scan-line', 'todos|realizados')}
+        ${kpi('Equipos usados', enUso, `de ${r.equipos.length} con agenda`, '#00B2E3', 'monitor-check', 'todos|todos')}
+        ${kpi('Doppler realizados', doppler.realizados, `de ${doppler.total} agendados`, '#14B8A6', 'audio-waveform', 'tipo:DOPPLER|realizados')}
+        ${kpi('Por realizar', r.pendientes, 'pendientes en este momento', '#F59E0B', 'hourglass', 'todos|pendientes')}
+      </div>
+
+      <div class="vidrio rounded-3xl p-5 mt-4">
+        <div class="flex items-center gap-2 mb-4">${icono('layers', 'w-5 h-5 text-cyan-500')}<h3 class="font-display font-extrabold">Tipos de estudio</h3><span class="text-xs tenue ml-auto">realizados / agendados</span></div>
+        <div class="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3">
+          ${r.tipos.map(t => `<div class="eq-tipo ${t.total ? '' : 'cero'}" ${t.total ? `data-eq="tipo:${t.clave}|todos"` : ''}>
+            <div class="flex items-center gap-2"><span class="w-9 h-9 rounded-xl grid place-items-center" style="background:${t.color}22;color:${t.color}">${icono(t.icono, 'w-4 h-4')}</span><p class="text-xs font-black uppercase tracking-wide leading-tight">${t.nombre}</p></div>
+            <p class="mt-3 font-display font-black text-3xl num" style="color:${t.color}"><span data-cifra="${t.realizados}">0</span><span class="text-base tenue font-bold"> / ${t.total}</span></p>
+            <div class="eq-barra mt-2"><div data-w="${pct(t.realizados, t.total)}" style="background:${t.color}"></div></div>
+            ${t.total ? `<p class="mt-2"><span class="eq-ver">Ver pacientes ${icono('arrow-right', 'w-3 h-3')}</span></p>` : ''}
+          </div>`).join('')}
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 mt-6 mb-3">${icono('monitor', 'w-5 h-5 text-cyan-500')}<h3 class="font-display font-extrabold">Por equipo</h3>
+        <span class="ml-auto flex items-center gap-3 text-[11px] font-bold tenue">
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></i>Realizados</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></i>No realizados</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-cyan-500/40 inline-block"></i>Pendientes</span></span></div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3 gap-4">
+        ${r.equipos.map(e => {
+          const m = modalidad(e.modalidad);
+          const top = Object.keys(e.estudios).sort((a, b) => e.estudios[b] - e.estudios[a]).slice(0, 3);
+          return `<div class="eq-tarjeta vidrio" data-eq="equipo:${esc(e.nombre)}|todos">
+            <span class="franja bg-gradient-to-b ${m.grad}"></span>
+            <div class="flex items-start gap-3">
+              <span class="w-11 h-11 rounded-2xl grid place-items-center text-white shrink-0 bg-gradient-to-br ${m.grad} shadow-md">${icono(m.icono, 'w-5 h-5')}</span>
+              <div class="min-w-0 flex-1">
+                <p class="font-display font-extrabold leading-tight line-clamp-2" title="${esc(e.nombre)}">${esc(nombreEquipo(e.nombre))}</p>
+                <div class="flex flex-wrap gap-1.5 mt-1">${e.sedes.map(s => insigniaSede(s)).join('')}<span class="insignia" style="background:${m.color}22;color:${m.color}">${esc(e.modalidad)}</span>${e.doppler ? `<span class="insignia bg-teal-500/15 text-teal-500">${icono('audio-waveform', 'w-3 h-3')} ${e.doppler} Doppler</span>` : ''}</div>
+              </div>
+              <div class="text-right shrink-0"><p class="num font-display font-black text-3xl text-emerald-500" data-cifra="${e.hechos}">0</p><p class="text-[11px] tenue font-bold">de ${e.total}</p></div>
+            </div>
+            <div class="eq-barra mt-4">
+              <div data-w="${pct(e.hechos, e.total)}" class="bg-emerald-500"></div>
+              <div data-w="${pct(e.ausentes, e.total)}" class="bg-rose-500"></div>
+              <div data-w="${pct(e.pendientes, e.total)}" class="bg-cyan-500/40"></div>
+            </div>
+            <div class="grid grid-cols-3 text-center mt-3 text-xs">
+              <div class="eq-linea" data-eq="equipo:${esc(e.nombre)}|realizados"><p class="num font-black text-emerald-500">${e.hechos}</p><p class="tenue">realizados</p></div>
+              <div class="eq-linea" data-eq="equipo:${esc(e.nombre)}|ausentes"><p class="num font-black text-rose-500">${e.ausentes}</p><p class="tenue">no realizados</p></div>
+              <div class="eq-linea" data-eq="equipo:${esc(e.nombre)}|pendientes"><p class="num font-black text-cyan-500">${e.pendientes}</p><p class="tenue">pendientes</p></div>
+            </div>
+            ${top.length ? `<div class="mt-3 pt-3 border-t space-y-1" style="border-color:var(--borde)">${top.map(s => `<div class="eq-linea flex items-center gap-2 text-xs" data-eq="estudio:${esc(s)}|realizados"><span class="truncate flex-1" title="${esc(s)}">${esc(s)}</span><b class="num">${e.estudios[s]}</b></div>`).join('')}</div>` : ''}
+            <p class="mt-3 text-right"><span class="eq-ver">Ver pacientes ${icono('arrow-right', 'w-3 h-3')}</span></p>
+          </div>`;
+        }).join('')}
+      </div>
+
+      <div class="vidrio rounded-3xl overflow-hidden mt-6">
+        <div class="p-4 flex items-center gap-2 border-b" style="border-color:var(--borde)">${icono('list-ordered', 'w-5 h-5 text-cyan-500')}<h3 class="font-display font-extrabold">Estudios realizados</h3><span class="ml-auto text-xs tenue">${r.estudios.length} tipos de estudio</span></div>
+        <div class="overflow-auto max-h-[420px]"><table class="w-full text-sm">
+          <thead><tr class="text-[11px] uppercase tracking-wider tenue"><th class="text-left p-3">Estudio</th><th class="text-left p-3">Modalidad</th><th class="text-right p-3">Realizados</th><th class="text-right p-3">Agendados</th></tr></thead>
+          <tbody>${r.estudios.map(s => { const m = modalidad(s.modalidad); return `<tr class="border-t" style="border-color:var(--borde)" data-eq="estudio:${esc(s.nombre)}|todos"><td class="p-3 font-semibold">${esc(s.nombre)} <span class="eq-ver">${icono('arrow-right', 'w-3 h-3')}</span></td><td class="p-3"><span class="insignia" style="background:${m.color}22;color:${m.color}">${esc(s.modalidad)}</span></td><td class="p-3 text-right num font-black text-emerald-500">${s.hechos}</td><td class="p-3 text-right num tenue">${s.total}</td></tr>`; }).join('')}</tbody>
+        </table></div>
+      </div>`;
+  }
+
+  /* ── Cajón: pacientes del equipo / tipo / estudio que se tocó ───────── */
+  const EQ = { lista: [] };
+  const EQD = { abierto: false, criterio: '', estado: 'todos', texto: '' };
+  document.body.insertAdjacentHTML('beforeend', `
+    <div id="eqd-velo"></div>
+    <aside id="eqd" aria-label="Pacientes">
+      <div id="eqd-cab" class="cab p-5">
+        <div class="relative z-10 flex items-start gap-3">
+          <span id="eqd-ic" class="w-12 h-12 rounded-2xl bg-white/20 grid place-items-center shrink-0"></span>
+          <div class="min-w-0 flex-1">
+            <p id="eqd-tipo" class="text-[11px] font-black tracking-[.25em] uppercase opacity-90"></p>
+            <h3 id="eqd-titulo" class="font-display font-black text-xl leading-tight"></h3>
+            <p id="eqd-sub" class="text-sm font-semibold opacity-90 mt-0.5"></p>
+          </div>
+          <button type="button" id="eqd-cerrar" class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 grid place-items-center shrink-0" title="Cerrar">${icono('x', 'w-4 h-4')}</button>
+        </div>
+        <div class="relative z-10 h-2 rounded-full bg-white/25 mt-4 overflow-hidden"><div id="eqd-barra" class="h-full rounded-full bg-white" style="width:0"></div></div>
+      </div>
+      <div class="p-4 pb-2 space-y-3">
+        <div id="eqd-tabs" class="flex gap-1 p-1 rounded-2xl" style="background:rgba(0,178,227,.07)"></div>
+        <div class="flex gap-2">
+          <div class="relative flex-1">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 tenue">${icono('search', 'w-4 h-4')}</span>
+            <input id="eqd-buscar" class="campo !rounded-full !py-2 !pl-10 text-sm" placeholder="Buscar paciente, expediente, estudio, técnico…" autocomplete="off">
+          </div>
+          <button type="button" id="eqd-csv" class="btn btn-fantasma !py-2 !px-3 text-xs" title="Descargar esta lista">${icono('download', 'w-4 h-4')} CSV</button>
+        </div>
+      </div>
+      <div id="eqd-lista" class="flex-1 overflow-y-auto px-4 pb-6 space-y-2.5"></div>
+    </aside>`);
+  gsap.set('#eqd', { xPercent: 105 });
+
+  const ESTADOS_EQD = [
+    ['todos', 'Todos', 'var(--texto)'],
+    ['realizados', 'Realizados', '#10B981'],
+    ['ausentes', 'No realizados', '#F43F5E'],
+    ['pendientes', 'Pendientes', '#00B2E3']
+  ];
+  const textoCita = (c) => sinAcentos(`${c.estudio} ${c.equipo}`).toUpperCase();
+
+  /** Pacientes que corresponden a lo que se tocó. */
+  function pacientesDe(criterio) {
+    const i = criterio.indexOf(':'), tipo = i < 0 ? criterio : criterio.slice(0, i), valor = i < 0 ? '' : criterio.slice(i + 1);
+    if (tipo === 'tipo') { const t = TIPOS_ESTUDIO.find(x => x.clave === valor); return EQ.lista.filter(c => t && t.re.test(textoCita(c))); }
+    if (tipo === 'equipo') return EQ.lista.filter(c => (String(c.equipo || '').trim().toUpperCase() || `SIN EQUIPO · ${c.modalidad || 'OTROS'}`) === valor);
+    if (tipo === 'estudio') return EQ.lista.filter(c => (String(c.estudio || '').trim().toUpperCase() || '(sin estudio)') === valor);
+    return EQ.lista.slice();
+  }
+  function infoCriterio(criterio, lista) {
+    const [tipo, valor] = [criterio.split(':')[0], criterio.split(':').slice(1).join(':')];
+    if (tipo === 'tipo') { const t = TIPOS_ESTUDIO.find(x => x.clave === valor) || {}; return { etiqueta: 'Tipo de estudio', titulo: t.nombre, icono: t.icono, fondo: `linear-gradient(135deg, ${t.color}, #10567F)` }; }
+    if (tipo === 'equipo') { const m = modalidad((lista[0] || {}).modalidad); return { etiqueta: 'Equipo', titulo: nombreEquipo(valor), icono: m.icono, fondo: `linear-gradient(135deg, ${m.color}, #10567F)` }; }
+    if (tipo === 'estudio') { const m = modalidad((lista[0] || {}).modalidad); return { etiqueta: 'Estudio', titulo: valor, icono: 'stethoscope', fondo: `linear-gradient(135deg, ${m.color}, #10567F)` }; }
+    return { etiqueta: 'Uso de equipos', titulo: 'Todos los pacientes', icono: 'users', fondo: 'linear-gradient(135deg, #00B2E3, #10567F)' };
+  }
+  const estadoDe = (c) => c.estado === ESTADO.ASISTIO ? 'realizados' : c.estado === ESTADO.AUSENTE ? 'ausentes' : 'pendientes';
+
+  function abrirDetalle(criterio, estado) {
+    EQD.criterio = criterio; EQD.estado = estado || 'todos'; EQD.texto = ''; $('#eqd-buscar').value = '';
+    const nuevo = !EQD.abierto;
+    EQD.abierto = true;
+    pintarDetalle(true);
+    if (nuevo) {
+      $('#eqd-velo').style.display = 'block';
+      gsap.fromTo('#eqd-velo', { opacity: 0 }, { opacity: 1, duration: .3 });
+      gsap.to('#eqd', { xPercent: 0, duration: .55, ease: 'expo.out' });
+      gsap.fromTo('#eqd-ic', { rotate: -90, scale: .5 }, { rotate: 0, scale: 1, duration: .7, ease: 'back.out(2)', delay: .1 });
+    }
+  }
+  function cerrarDetalle() {
+    if (!EQD.abierto) return;
+    EQD.abierto = false;
+    gsap.to('#eqd', { xPercent: 105, duration: .4, ease: 'power3.in' });
+    gsap.to('#eqd-velo', { opacity: 0, duration: .3, onComplete: () => { $('#eqd-velo').style.display = 'none'; } });
+  }
+
+  function pintarDetalle(animar) {
+    if (!EQD.abierto) return;
+    const todos = pacientesDe(EQD.criterio);
+    const info = infoCriterio(EQD.criterio, todos);
+    const n = { todos: todos.length, realizados: 0, ausentes: 0, pendientes: 0 };
+    todos.forEach(c => { n[estadoDe(c)]++; });
+    $('#eqd-cab').style.background = info.fondo;
+    $('#eqd-ic').innerHTML = icono(info.icono || 'monitor', 'w-6 h-6');
+    $('#eqd-tipo').textContent = info.etiqueta;
+    $('#eqd-titulo').textContent = info.titulo || '—';
+    $('#eqd-sub').textContent = `${n.realizados} realizados de ${n.todos} agendados · ${n.ausentes} no realizados · ${n.pendientes} pendientes`;
+    gsap.to('#eqd-barra', { width: (n.todos ? n.realizados / n.todos * 100 : 0) + '%', duration: animar ? .9 : .3, ease: 'power3.out' });
+    $('#eqd-tabs').innerHTML = ESTADOS_EQD.map(([k, t, col]) => `<button type="button" data-eqd-estado="${k}" class="eqd-tab ${EQD.estado === k ? 'activa' : ''}"><b style="color:${col}">${n[k]}</b>${t}</button>`).join('');
+
+    const q = EQD.texto;
+    const lista = todos
+      .filter(c => EQD.estado === 'todos' || estadoDe(c) === EQD.estado)
+      .filter(c => !q || sinAcentos([c.paciente, c.expediente, c.estudio, c.equipo, c.tecnico, c.motivo].join(' ')).includes(q))
+      .sort((a, b) => (minutosDeHora(a.hora) ?? 9999) - (minutosDeHora(b.hora) ?? 9999) || String(a.paciente).localeCompare(b.paciente));
+    EQD.vista = lista;
+    $('#eqd-lista').innerHTML = lista.length ? lista.map(htmlPacienteDetalle).join('')
+      : `<div class="text-center tenue py-16">${icono('search-x', 'w-10 h-10 mx-auto opacity-40')}<p class="mt-3 text-sm">No hay pacientes con este filtro.</p></div>`;
+    if (animar) gsap.fromTo($$('#eqd-lista > .eqd-px').slice(0, 14), { x: 30, opacity: 0 }, { x: 0, opacity: 1, duration: .4, stagger: .03, ease: 'power3.out', clearProps: 'transform,opacity' });
+  }
+
+  function htmlPacienteDetalle(c) {
+    const e = estadoDe(c), m = modalidad(c.modalidad);
+    const col = e === 'realizados' ? '#10B981' : e === 'ausentes' ? '#F43F5E' : '#00B2E3';
+    const insignia = e === 'realizados' ? `<span class="insignia bg-emerald-500/15 text-emerald-500">${icono('check', 'w-3 h-3')} Realizado</span>`
+      : e === 'ausentes' ? `<span class="insignia bg-rose-500/15 text-rose-500">${icono('x', 'w-3 h-3')} No realizado</span>`
+      : c.estado === ESTADO.REVISANDO ? `<span class="insignia bg-amber-500/15 text-amber-500">${icono('lock', 'w-3 h-3')} En revisión</span>`
+      : `<span class="insignia bg-cyan-500/15 text-cyan-500">${icono('hourglass', 'w-3 h-3')} Pendiente</span>`;
+    return `<div class="eqd-px">
+      <div class="hora" style="background:${col}1f;color:${col}">${esc(c.hora || '--:--')}</div>
+      <div class="min-w-0 flex-1">
+        <div class="flex items-start gap-2">
+          <div class="min-w-0 flex-1">
+            <p class="font-bold uppercase leading-tight">${esc(c.paciente)}</p>
+            <p class="text-[11px] tenue font-semibold">Exp. <span class="num text-cyan-500">${esc(c.expediente)}</span>${c.ubicacion ? ' · ' + esc(c.ubicacion) : ''}</p>
+          </div>
+          ${insignia}
+        </div>
+        <p class="text-xs mt-1.5 font-semibold">${esc(c.estudio || '—')}</p>
+        <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+          <span class="insignia" style="background:${m.color}22;color:${m.color}">${esc(c.modalidad)}</span>
+          ${insigniaSede(c.sedeActual)}
+          ${c.trDe ? `<span class="insignia bg-violet-500/15 text-violet-500">${icono('arrow-right-left', 'w-3 h-3')} desde ${SEDES[c.trDe] ? SEDES[c.trDe].corto : ''}</span>` : ''}
+          ${c.equipo ? `<span class="text-[11px] tenue truncate max-w-full">${icono('monitor', 'w-3 h-3 inline')} ${esc(nombreEquipo(c.equipo))}</span>` : ''}
+        </div>
+        ${e === 'ausentes' && c.motivo ? `<p class="text-xs mt-1.5 text-rose-500 font-semibold">${esc(c.motivo)}${c.comentario ? ` <span class="tenue italic font-normal">— “${esc(c.comentario)}”</span>` : ''}</p>` : ''}
+        ${c.tecnico && e !== 'pendientes' ? `<p class="text-[11px] tenue mt-1">${icono('user-round', 'w-3 h-3 inline')} ${esc(c.tecnico)}${c.ts ? ' · ' + horaDe(c.ts) : ''}</p>` : ''}
+      </div>
+    </div>`;
+  }
+
+  // Cualquier elemento con data-eq="criterio|estado" abre el cajón.
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-eq]'); if (!el) return;
+    e.stopPropagation();
+    const [criterio, estado] = el.dataset.eq.split('|');
+    gsap.fromTo(el, { scale: .97 }, { scale: 1, duration: .35, ease: 'back.out(3)', clearProps: 'transform' });
+    abrirDetalle(criterio, estado);
+  });
+  $('#eqd-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-eqd-estado]'); if (!b || b.dataset.eqdEstado === EQD.estado) return;
+    EQD.estado = b.dataset.eqdEstado;
+    pintarDetalle(true);
+  });
+  let esperaEqd = null;
+  $('#eqd-buscar').addEventListener('input', (e) => {
+    clearTimeout(esperaEqd);
+    esperaEqd = setTimeout(() => { EQD.texto = sinAcentos(e.target.value.trim()); pintarDetalle(false); }, 200);
+  });
+  $('#eqd-cerrar').addEventListener('click', cerrarDetalle);
+  $('#eqd-velo').addEventListener('click', cerrarDetalle);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && EQD.abierto && !$('#tr-alerta').classList.contains('abierto')) cerrarDetalle(); });
+  $('#eqd-csv').addEventListener('click', () => {
+    const filas = EQD.vista || [];
+    if (!filas.length) return toast('No hay pacientes en la lista.', 'info');
+    const cols = [['hora', 'Hora'], ['expediente', 'Expediente'], ['paciente', 'Paciente'], ['estudio', 'Estudio'], ['equipo', 'Equipo'], ['modalidad', 'Modalidad'], ['sedeActual', 'Sede'], ['estado', 'Estado'], ['motivo', 'Motivo'], ['comentario', 'Comentario'], ['tecnico', 'Técnico']];
+    const csv = '\ufeff' + [cols.map(c => c[1]).join(';')].concat(filas.map(c => cols.map(([k]) => `"${String(c[k] ?? '').replace(/"/g, '""')}"`).join(';'))).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'pacientes_' + sinAcentos($('#eqd-titulo').textContent).replace(/[^a-z0-9]+/g, '_').slice(0, 40) + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+
+  /** Anima los números y barras después de pintar htmlEquipos(). */
+  function animarEquipos(raiz, entrada) {
+    if (!entrada) {
+      // Actualización en vivo: valores directos, sin volver a contar desde 0.
+      $$('[data-cifra]', raiz).forEach(el => { el.textContent = el.dataset.cifra; el.dataset.valor = el.dataset.cifra; });
+      $$('.eq-barra > div', raiz).forEach(el => { el.style.width = el.dataset.w + '%'; });
+      return;
+    }
+    $$('[data-cifra]', raiz).forEach(el => contar(el, +el.dataset.cifra));
+    gsap.to($$('.eq-barra > div', raiz), { width: (i, el) => el.dataset.w + '%', duration: 1, stagger: .01, ease: 'power3.out' });
+    gsap.from($$('.kpi-eq, .eq-tipo, .eq-tarjeta', raiz), { y: 24, opacity: 0, duration: .45, stagger: .025, ease: 'power3.out', clearProps: 'transform,opacity' });
+  }
+</script>

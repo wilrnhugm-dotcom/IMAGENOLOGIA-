@@ -17,13 +17,26 @@
         ".write": "!data.exists() || !newData.exists()"
       }
     },
+    "traslados": {
+      ".read": true,
+      ".write": "!newData.exists()",
+      "$id": {
+        ".write": true,
+        ".validate": "!newData.exists() || (newData.child('a').val() == 'F1' || newData.child('a').val() == 'CENTRAL')"
+      }
+    },
     "conexiones": {
       ".read": true,
-      "$tecnico": { ".write": true }
+      "$tecnico": {
+        ".write": true
+      }
     },
     "sistema": {
       ".read": true,
-      "recargar": { ".write": true, ".validate": "newData.isNumber()" }
+      "recargar": {
+        ".write": true,
+        ".validate": "newData.isNumber()"
+      }
     }
   }
 }
