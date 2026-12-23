@@ -81,6 +81,7 @@ apps-script/          ← Archivos que van en el editor de Apps Script
   Cabecera.html       Librerías (Tailwind, Firebase, GSAP, Lucide) y fuentes
   Estilos.html        Estilos compartidos (vidrio, botones, animaciones)
   Comun.html          JavaScript compartido (Firebase, modalidades, motivos, animaciones)
+  Modulos.html        Traslados entre sedes (alertas), uso de equipos y panel de pacientes por equipo
   Intro.html          Pantalla de bienvenida con el logo
   Fondo.html          Fondo animado
   LogoHospital.html, LogoHospitalBlanco.html, Escudo.html, EscudoBlanco.html
@@ -99,7 +100,7 @@ docs/capturas/        Capturas de pantalla
 1. Abre la hoja de cálculo de Google que usan hoy → **Extensiones → Apps Script**.
 2. En el editor, para **cada archivo** de la carpeta `apps-script/`:
    - Si ya existe (Codigo.gs, Tecnico.html, Supervisor.html), **reemplaza todo su contenido**.
-   - Si no existe, créalo con **＋ → HTML** y el **mismo nombre** (sin `.html`, Apps Script lo agrega solo): `Cabecera`, `Estilos`, `Comun`, `Intro`, `Fondo`, `LogoHospital`, `LogoHospitalBlanco`, `Escudo`, `EscudoBlanco`.
+   - Si no existe, créalo con **＋ → HTML** y el **mismo nombre** (sin `.html`, Apps Script lo agrega solo): `Cabecera`, `Estilos`, `Comun`, `Modulos`, `Intro`, `Fondo`, `LogoHospital`, `LogoHospitalBlanco`, `Escudo`, `EscudoBlanco`.
    - Los archivos de logos son una sola línea muy larga (la imagen en base64): cópiala completa.
 3. Borra el archivo `Admin.html` (ya no se usa; la carga está en el panel del supervisor).
 4. (Opcional) **Configuración del proyecto → Mostrar el archivo de manifiesto** y pega `appsscript.json`.
@@ -183,3 +184,12 @@ Todo está en `Comun.html`:
 | ![Mis registros](docs/capturas/05-tecnico-mis-registros.jpg) | ![Carga de Excel](docs/capturas/12-supervisor-carga-excel.jpg) |
 | ![Modo claro](docs/capturas/06-tecnico-claro.jpg) | ![PDF](docs/capturas/11-reporte-pdf.jpg) |
 | ![Móvil](docs/capturas/07-tecnico-movil.jpg) | |
+
+
+## Sedes, traslados y uso de equipos (dic 2026)
+
+- **Sedes:** Imagenología Central (Fase 2) solo recibe estudios de la **RM GE Artist** y el **Siemens Luminos**. El **Siemens Luminos DRF MAX** va siempre a **Fase 1**, igual que todos los demás equipos. La regla está en `Codigo.gs` (`EQUIPOS_CENTRAL` / `EQUIPOS_SIEMPRE_F1`) y en `Comun.html`.
+- **Sede al entrar:** técnicos y supervisores eligen Fase 1 o Central; eso decide qué pacientes ven y a quién le llegan las alertas de traslado.
+- **Traslados:** un paciente pendiente se puede enviar a la otra sede con motivo y justificación obligatoria. La sede que recibe ve una alerta (ventana, sonido, banner) hasta que alguien marca "Recibido". Queda registrado en las columnas nuevas de la hoja y en Firebase (`/traslados`).
+- **Uso de equipos:** pestaña del técnico y vista del supervisor con estudios realizados por equipo y por tipo (Doppler, contraste, portátil, angio, biopsia, obstétrico). Al tocar cualquier cuadro se abre el listado de pacientes.
+- **Permisos por técnico:** siguen los switches "Descargar reporte" y "Cargar base" en Accesos.
