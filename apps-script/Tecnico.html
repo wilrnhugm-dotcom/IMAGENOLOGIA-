@@ -42,6 +42,17 @@
     .pestana-t .cuenta.alerta { background: #F43F5E; color: #fff; }
     #pestanas-ind { position: absolute; top: .375rem; bottom: .375rem; border-radius: .9rem; background: linear-gradient(135deg, #00B2E3, #10567F); box-shadow: 0 10px 24px -12px rgba(0, 178, 227, .9); }
     .panel-tab { display: none; }
+    /* Panel en vivo (misma visual del supervisor, solo lectura) */
+    .pv-kpi { position: relative; overflow: hidden; }
+    .pv-kpi .halo, .pv-sede .halo { position: absolute; width: 150px; height: 150px; border-radius: 50%; right: -45px; top: -45px; filter: blur(40px); opacity: .35; pointer-events: none; }
+    .pv-sede { position: relative; overflow: hidden; }
+    .pv-lienzo { position: relative; height: 270px; }
+    .pv-evento { position: relative; padding-left: 2.25rem; }
+    .pv-evento::before { content: ''; position: absolute; left: .7rem; top: 0; bottom: -1rem; width: 2px; background: linear-gradient(var(--borde), transparent); }
+    .pv-evento .nodo { position: absolute; left: 0; top: .2rem; width: 1.5rem; height: 1.5rem; border-radius: 999px; display: grid; place-items: center; color: #fff; }
+    .pv-seg { display: inline-flex; padding: .25rem; border-radius: 999px; border: 1px solid var(--borde); gap: .15rem; }
+    .pv-seg button { padding: .4rem .8rem; border-radius: 999px; font-size: .75rem; font-weight: 800; color: var(--tenue); display: inline-flex; align-items: center; gap: .35rem; transition: color .2s ease, background .2s ease; white-space: nowrap; }
+    .pv-seg button.activo { color: #fff; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .6); }
     #caja-sede .cabeza-sede { position: relative; overflow: hidden; color: #fff; }
     #caja-sede .cabeza-sede::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 85% 0%, rgba(255, 255, 255, .28), transparent 55%); pointer-events: none; }
     .sede-mini { flex: 1; border-radius: 1.25rem; padding: 1rem; border: 1px solid var(--borde); display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
@@ -193,11 +204,12 @@
 
     <!-- Pestañas: Pacientes / Uso de equipos / Traslados -->
     <section class="px-3 sm:px-5 mt-4">
-      <div id="pestanas" class="vidrio rounded-2xl p-1.5 grid grid-cols-3 gap-1.5 relative">
+      <div id="pestanas" class="vidrio rounded-2xl p-1.5 grid grid-cols-4 gap-1.5 relative">
         <div id="pestanas-ind"></div>
-        <button type="button" class="pestana-t activa" data-tab="pacientes"><i data-lucide="users" class="w-4 h-4"></i><span>Pacientes</span><span id="cuenta-pac" class="cuenta">0</span></button>
-        <button type="button" class="pestana-t" data-tab="equipos"><i data-lucide="monitor-check" class="w-4 h-4"></i><span><span class="hidden sm:inline">Uso de </span>equipos</span></button>
-        <button type="button" class="pestana-t" data-tab="traslados"><i data-lucide="arrow-right-left" class="w-4 h-4"></i><span>Traslados</span><span id="cuenta-tr" class="cuenta">0</span></button>
+        <button type="button" class="pestana-t activa" data-tab="pacientes"><i data-lucide="users" class="w-4 h-4 shrink-0"></i><span class="hidden sm:inline">Pacientes</span><span id="cuenta-pac" class="cuenta">0</span></button>
+        <button type="button" class="pestana-t" data-tab="equipos"><i data-lucide="monitor-check" class="w-4 h-4 shrink-0"></i><span class="hidden sm:inline">Uso de equipos</span></button>
+        <button type="button" class="pestana-t" data-tab="traslados"><i data-lucide="arrow-right-left" class="w-4 h-4"></i><span class="hidden sm:inline">Traslados</span><span id="cuenta-tr" class="cuenta">0</span></button>
+        <button type="button" class="pestana-t" data-tab="panel"><i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i><span class="hidden sm:inline">Panel en vivo</span></button>
       </div>
     </section>
 
@@ -232,6 +244,82 @@
 
     <!-- Uso de equipos de mi sede -->
     <div id="tab-equipos" class="panel-tab px-3 sm:px-5 py-5"><div id="equipos-cont"></div></div>
+
+    <!-- Panel en vivo (solo lectura, misma visual del supervisor) -->
+    <div id="tab-panel" class="panel-tab px-3 sm:px-5 py-5 space-y-4">
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="mr-auto">
+          <h2 class="font-display font-black text-xl leading-tight">Panel en <span class="texto-gradiente">vivo</span></h2>
+          <p class="text-xs tenue">Asistencia de pacientes en tiempo real · solo para consulta</p>
+        </div>
+        <div id="pv-filtro" class="pv-seg"></div>
+      </div>
+
+      <div class="grid grid-cols-2 xl:grid-cols-[1.35fr_1fr_1fr_1fr_1fr] gap-4">
+        <div class="vidrio pv-kpi rounded-3xl p-5 col-span-2 xl:col-span-1 flex items-center gap-4">
+          <div class="halo bg-cyan-400"></div>
+          <svg class="w-20 h-20 -rotate-90 shrink-0" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="10" class="text-cyan-500/15"/>
+            <circle id="pv-anillo" cx="50" cy="50" r="42" fill="none" stroke="url(#pvGrad)" stroke-width="10" stroke-linecap="round" stroke-dasharray="263.9" stroke-dashoffset="263.9"/>
+            <defs><linearGradient id="pvGrad" x1="0" x2="1"><stop offset="0" stop-color="#00B2E3"/><stop offset="1" stop-color="#10B981"/></linearGradient></defs>
+          </svg>
+          <div class="relative">
+            <p class="text-[11px] font-black uppercase tracking-widest tenue">Asistencia</p>
+            <p class="font-display font-black text-4xl"><span id="pv-ef" class="num">0</span><span class="text-xl tenue">%</span></p>
+            <p class="text-xs tenue">de los registrados</p>
+          </div>
+        </div>
+        <div class="vidrio pv-kpi rounded-3xl p-5"><div class="halo bg-sky-500"></div>
+          <div class="relative flex items-start justify-between"><p class="text-[11px] font-black uppercase tracking-widest tenue">Agenda total</p><span class="w-10 h-10 rounded-xl bg-sky-500/15 text-sky-500 grid place-items-center"><i data-lucide="users" class="w-5 h-5"></i></span></div>
+          <p id="pv-total" class="relative num font-display font-black text-4xl mt-2">0</p>
+          <p class="relative text-xs tenue mt-1"><span id="pv-mods" class="num font-bold">0</span> modalidades</p>
+        </div>
+        <div class="vidrio pv-kpi rounded-3xl p-5"><div class="halo bg-emerald-500"></div>
+          <div class="relative flex items-start justify-between"><p class="text-[11px] font-black uppercase tracking-widest tenue">Asistieron</p><span class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-500 grid place-items-center"><i data-lucide="user-round-check" class="w-5 h-5"></i></span></div>
+          <p id="pv-asistio" class="relative num font-display font-black text-4xl mt-2 text-emerald-500">0</p>
+          <div class="relative h-1.5 rounded-full bg-emerald-500/15 mt-3 overflow-hidden"><div id="pv-b-asistio" class="h-full w-0 bg-emerald-500 rounded-full"></div></div>
+        </div>
+        <div class="vidrio pv-kpi rounded-3xl p-5"><div class="halo bg-rose-500"></div>
+          <div class="relative flex items-start justify-between"><p class="text-[11px] font-black uppercase tracking-widest tenue">No asistieron</p><span class="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-500 grid place-items-center"><i data-lucide="user-round-x" class="w-5 h-5"></i></span></div>
+          <p id="pv-ausente" class="relative num font-display font-black text-4xl mt-2 text-rose-500">0</p>
+          <div class="relative h-1.5 rounded-full bg-rose-500/15 mt-3 overflow-hidden"><div id="pv-b-ausente" class="h-full w-0 bg-rose-500 rounded-full"></div></div>
+        </div>
+        <div class="vidrio pv-kpi rounded-3xl p-5"><div class="halo bg-amber-500"></div>
+          <div class="relative flex items-start justify-between"><p class="text-[11px] font-black uppercase tracking-widest tenue">Pendientes</p><span class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-500 grid place-items-center"><i data-lucide="hourglass" class="w-5 h-5"></i></span></div>
+          <p id="pv-pendiente" class="relative num font-display font-black text-4xl mt-2 text-amber-500">0</p>
+          <p class="relative text-xs tenue mt-1"><span id="pv-revision" class="num font-bold">0</span> en revisión ahora</p>
+        </div>
+      </div>
+
+      <div id="pv-sedes" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+        <div class="vidrio rounded-3xl p-5 pv-graf">
+          <div class="flex items-center gap-2 mb-3"><i data-lucide="chart-pie" class="w-5 h-5 text-cyan-500"></i><h3 class="font-display font-extrabold">Estado de la agenda</h3></div>
+          <div class="pv-lienzo"><canvas id="pv-g-estado"></canvas></div>
+        </div>
+        <div class="vidrio rounded-3xl p-5 xl:col-span-2 pv-graf">
+          <div class="flex items-center gap-2 mb-3"><i data-lucide="scan-line" class="w-5 h-5 text-cyan-500"></i><h3 class="font-display font-extrabold">Asistencia por modalidad</h3></div>
+          <div class="pv-lienzo"><canvas id="pv-g-modalidad"></canvas></div>
+        </div>
+        <div class="vidrio rounded-3xl p-5 xl:col-span-2 pv-graf">
+          <div class="flex items-center gap-2 mb-3"><i data-lucide="activity" class="w-5 h-5 text-cyan-500"></i><h3 class="font-display font-extrabold">Flujo de pacientes por hora</h3></div>
+          <div class="pv-lienzo"><canvas id="pv-g-flujo"></canvas></div>
+        </div>
+        <div class="vidrio rounded-3xl p-5 pv-graf">
+          <div class="flex items-center gap-2 mb-3"><i data-lucide="user-x" class="w-5 h-5 text-rose-500"></i><h3 class="font-display font-extrabold">Motivos de inasistencia</h3></div>
+          <div class="pv-lienzo"><canvas id="pv-g-motivos"></canvas></div>
+        </div>
+        <div class="vidrio rounded-3xl p-5 xl:col-span-2 pv-graf">
+          <div class="flex items-center gap-2 mb-3"><i data-lucide="trophy" class="w-5 h-5 text-amber-500"></i><h3 class="font-display font-extrabold">Productividad por técnico</h3></div>
+          <div class="pv-lienzo"><canvas id="pv-g-tecnicos"></canvas></div>
+        </div>
+        <div class="vidrio rounded-3xl p-5 pv-graf flex flex-col">
+          <div class="flex items-center gap-2 mb-3"><i data-lucide="zap" class="w-5 h-5 text-cyan-500"></i><h3 class="font-display font-extrabold">Últimos movimientos</h3></div>
+          <div id="pv-feed" class="space-y-2 overflow-y-auto max-h-[270px] pr-1"></div>
+        </div>
+      </div>
+    </div>
 
     <!-- Traslados de mi sede -->
     <div id="tab-traslados" class="panel-tab px-3 sm:px-5 py-5">
@@ -557,6 +645,7 @@
         gsap.fromTo(nueva, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .4, ease: 'power3.out', clearProps: 'transform' });
         if (S.tab === 'equipos') pintarEquipos(true);
         if (S.tab === 'traslados') pintarTraslados(true);
+        if (S.tab === 'panel') abrirPanel();
         if (S.tab === 'pacientes') render();
       } });
     });
@@ -656,6 +745,7 @@
       detenerTraslados();
       if ($('#tr-modal').classList.contains('abierto')) cerrarModalTraslado();
       db.ref('sistema/permisos').off();
+      detenerPanel();
       if ($('#modal-herr').classList.contains('abierto')) cerrarHerramientas();
       limpiarCarga();
       aplicarPermisos({}, false);
@@ -802,6 +892,7 @@
       pintarContadoresTabs(todas, delArea);
       if (S.tab === 'equipos') pintarEquipos(false, delArea);
       if (S.tab === 'traslados') pintarTraslados(false, todas);
+      if (S.tab === 'panel') pintarPanel(todas);
       if (S.tab !== 'pacientes') return; // las tarjetas solo se arman si están a la vista
 
       const total = visibles(delArea);
@@ -1000,6 +1091,256 @@
       cont.dataset.firma = firma;
       cont.innerHTML = `<div class="flex flex-wrap items-center gap-2 mb-4">${insigniaSede(S.sede, '!text-sm !px-3 !py-1.5')}<p class="text-sm tenue">Estudios realizados hoy = pacientes marcados como <b class="text-emerald-500">Asistió</b>.</p></div>` + htmlEquipos(resumenEquipos(lista));
       animarEquipos(cont, entrada);
+    }
+
+    /* ── Pestaña: Panel en vivo (misma visual del supervisor, solo lectura) ── */
+    const PV = { G: {}, sede: null, logs: [], conexiones: {}, escuchando: false, primera: true };
+
+    /** Chart.js solo se descarga si alguien abre el panel (los iPads no cargan peso de más). */
+    let _chartJs = null;
+    function asegurarChartJs() {
+      if (typeof Chart !== 'undefined') return Promise.resolve();
+      if (_chartJs) return _chartJs;
+      _chartJs = new Promise((resolve, reject) => {
+        const sc = document.createElement('script');
+        sc.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js';
+        sc.onload = () => resolve();
+        sc.onerror = () => { _chartJs = null; reject(new Error('CHART')); };
+        document.head.appendChild(sc);
+      });
+      return _chartJs;
+    }
+
+    function pintarFiltroPanel() {
+      const ops = [['', 'Ambas', 'layers', 'linear-gradient(135deg,#00B2E3,#10567F)'], ['F1', 'Fase 1', SEDES.F1.icono, SEDES.F1.grad], ['CENTRAL', 'Central', SEDES.CENTRAL.icono, SEDES.CENTRAL.grad]];
+      $('#pv-filtro').innerHTML = ops.map(([v, t, ic, g]) => `<button type="button" data-pv="${v}" class="${PV.sede === v ? 'activo' : ''}" style="${PV.sede === v ? 'background:' + g : ''}">${icono(ic, 'w-3.5 h-3.5')} ${t}</button>`).join('');
+    }
+    $('#pv-filtro').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pv]'); if (!b || b.dataset.pv === PV.sede) return;
+      PV.sede = b.dataset.pv;
+      pintarFiltroPanel();
+      gsap.fromTo(`#pv-filtro [data-pv="${PV.sede}"]`, { scale: .9 }, { scale: 1, duration: .4, ease: 'back.out(3)' });
+      pintarPanel();
+    });
+
+    function escucharPanel() {
+      if (PV.escuchando) return;
+      PV.escuchando = true;
+      db.ref('conexiones').on('value', (sn) => { PV.conexiones = sn.val() || {}; if (S.tab === 'panel') pintarSedesPanel(citas()); });
+      db.ref('logs').on('value', (sn) => { if (!sn.exists()) { PV.logs = []; pintarFeedPanel(false); } });
+      db.ref('logs').limitToLast(60).on('child_added', (sn) => {
+        PV.logs.unshift(sn.val());
+        if (PV.logs.length > 60) PV.logs.pop();
+        clearTimeout(PV.esperaFeed);
+        PV.esperaFeed = setTimeout(() => pintarFeedPanel(true), 150); // agrupa la ráfaga inicial
+      });
+    }
+    function detenerPanel() {
+      if (!PV.escuchando) return;
+      db.ref('conexiones').off(); db.ref('logs').off();
+      Object.assign(PV, { escuchando: false, logs: [], conexiones: {}, sede: null, primera: true });
+    }
+
+    async function abrirPanel() {
+      if (PV.sede === null) PV.sede = S.sede || '';
+      pintarFiltroPanel();
+      escucharPanel();
+      if (PV.primera) {
+        PV.primera = false;
+        gsap.from('#tab-panel .pv-kpi', { y: 34, opacity: 0, scale: .94, duration: .6, stagger: .06, ease: 'back.out(1.5)', clearProps: 'transform,opacity' });
+        gsap.from('#tab-panel .pv-graf', { y: 40, opacity: 0, duration: .7, stagger: .06, ease: 'power3.out', delay: .15, clearProps: 'transform,opacity' });
+      }
+      try { await asegurarChartJs(); if (!PV.G.estado) prepararGraficasPanel(); }
+      catch (e) { toast('No se pudieron cargar las gráficas. Revisa la conexión y vuelve a abrir el panel.', 'aviso', { duracion: 7000 }); }
+      pintarPanel();
+      pintarFeedPanel(false);
+    }
+
+    function pintarPanel(todas) {
+      todas = todas || citas();
+      const vistas = PV.sede ? todas.filter(c => c.sedeActual === PV.sede) : todas;
+      const n = (e) => vistas.filter(c => c.estado === e).length;
+      const asistio = n(ESTADO.ASISTIO), ausente = n(ESTADO.AUSENTE), revision = n(ESTADO.REVISANDO);
+      const total = vistas.length, hechos = asistio + ausente, ef = hechos ? Math.round(asistio / hechos * 100) : 0;
+      contar($('#pv-total'), total); contar($('#pv-asistio'), asistio); contar($('#pv-ausente'), ausente);
+      contar($('#pv-pendiente'), total - hechos); contar($('#pv-ef'), ef);
+      $('#pv-revision').textContent = revision;
+      $('#pv-mods').textContent = new Set(vistas.map(c => c.modalidad)).size;
+      gsap.to('#pv-anillo', { strokeDashoffset: 263.9 * (1 - ef / 100), duration: 1.2, ease: 'power3.out' });
+      gsap.to('#pv-b-asistio', { width: (total ? asistio / total * 100 : 0) + '%', duration: 1, ease: 'power3.out' });
+      gsap.to('#pv-b-ausente', { width: (total ? ausente / total * 100 : 0) + '%', duration: 1, ease: 'power3.out' });
+      pintarSedesPanel(todas);
+      pintarGraficasPanel(vistas);
+    }
+
+    function pintarSedesPanel(todas) {
+      const hecha = (c) => c.estado === ESTADO.ASISTIO || c.estado === ESTADO.AUSENTE;
+      const html = ['F1', 'CENTRAL'].map(k => {
+        const d = SEDES[k], de = todas.filter(c => c.sedeActual === k);
+        const asi = de.filter(c => c.estado === ESTADO.ASISTIO).length, aus = de.filter(c => c.estado === ESTADO.AUSENTE).length;
+        const pen = de.length - asi - aus, pct = de.length ? Math.round((asi + aus) / de.length * 100) : 0;
+        const entran = todas.filter(c => c.trA === k && c.trDe).length, salen = todas.filter(c => c.trDe === k).length;
+        const sinRec = todas.filter(c => c.trA === k && c.trDe && !c.trRecibido && !hecha(c)).length;
+        const tecs = Object.values(PV.conexiones).filter(t => t.sede === k).length;
+        return `<div class="vidrio pv-sede rounded-3xl p-5 ${PV.sede === k ? 'ring-2' : ''}" style="--tw-ring-color:${d.color}">
+          <div class="halo" style="background:${d.color}"></div>
+          <div class="relative flex items-center gap-3">
+            <span class="w-12 h-12 rounded-2xl grid place-items-center text-white shadow-lg shrink-0" style="background:${d.grad}">${icono(d.icono, 'w-6 h-6')}</span>
+            <div class="min-w-0"><p class="font-display font-black text-lg leading-tight">${d.nombre}</p><p class="text-[11px] tenue font-semibold">${d.sub}</p></div>
+            ${sinRec ? `<span class="ml-auto insignia bg-rose-500 text-white animate-pulse">${icono('siren', 'w-3 h-3')} ${sinRec} sin recibir</span>` : `<span class="ml-auto insignia bg-emerald-500/15 text-emerald-500">${icono('users', 'w-3 h-3')} ${tecs} técnicos</span>`}
+          </div>
+          <div class="relative grid grid-cols-4 gap-2 mt-4 text-center">
+            <div><p class="num font-display font-black text-2xl">${de.length}</p><p class="text-[10px] font-bold uppercase tracking-wider tenue">Citas</p></div>
+            <div><p class="num font-display font-black text-2xl text-emerald-500">${asi}</p><p class="text-[10px] font-bold uppercase tracking-wider tenue">Asistieron</p></div>
+            <div><p class="num font-display font-black text-2xl text-rose-500">${aus}</p><p class="text-[10px] font-bold uppercase tracking-wider tenue">No asist.</p></div>
+            <div><p class="num font-display font-black text-2xl text-amber-500">${pen}</p><p class="text-[10px] font-bold uppercase tracking-wider tenue">Pendientes</p></div>
+          </div>
+          <div class="relative h-2 rounded-full mt-4 overflow-hidden" style="background:${d.color}22"><div class="h-full rounded-full" style="width:${pct}%;background:${d.grad}"></div></div>
+          <div class="relative flex items-center justify-between text-xs mt-2 tenue font-semibold"><span>${pct}% registrado</span><span>${icono('log-in', 'w-3 h-3 inline')} ${entran} recibidos · ${icono('log-out', 'w-3 h-3 inline')} ${salen} enviados</span></div>
+        </div>`;
+      }).join('');
+      const cont = $('#pv-sedes');
+      if (cont.dataset.html !== html) { cont.innerHTML = html; cont.dataset.html = html; }
+    }
+
+    function coloresPanel() {
+      const oscuro = document.documentElement.classList.contains('dark');
+      return { texto: oscuro ? '#8BA3B8' : '#5B7186', rejilla: oscuro ? 'rgba(94,208,240,.08)' : 'rgba(16,86,127,.08)', fondo: oscuro ? '#0B1A2E' : '#ffffff' };
+    }
+    function prepararGraficasPanel() {
+      const t = coloresPanel(), G = PV.G;
+      Object.assign(Chart.defaults, { maintainAspectRatio: false });
+      Chart.defaults.font.family = 'Inter, sans-serif';
+      Chart.defaults.font.weight = 600;
+      Chart.defaults.color = t.texto;
+      Chart.defaults.plugins.legend.labels.usePointStyle = true;
+      Chart.defaults.plugins.tooltip.padding = 12;
+      Chart.defaults.plugins.tooltip.cornerRadius = 12;
+      Chart.defaults.plugins.tooltip.backgroundColor = 'rgba(5,14,26,.92)';
+      Chart.defaults.animation.duration = 1000;
+      Chart.defaults.animation.easing = 'easeOutQuart';
+      const ejes = (apilado, horizontal) => ({
+        x: { stacked: apilado, grid: { color: t.rejilla, display: !!horizontal }, ticks: { precision: 0 }, border: { display: false } },
+        y: { stacked: apilado, grid: { color: t.rejilla, display: !horizontal }, ticks: { precision: 0 }, border: { display: false } }
+      });
+      G.estado = new Chart($('#pv-g-estado'), {
+        type: 'doughnut',
+        data: { labels: ['Asistieron', 'No asistieron', 'Pendientes', 'En revisión'], datasets: [{ data: [0, 0, 0, 0], backgroundColor: ['#10B981', '#F43F5E', '#00B2E3', '#F59E0B'], borderColor: t.fondo, borderWidth: 4, hoverOffset: 14, borderRadius: 6 }] },
+        options: { cutout: '68%', plugins: { legend: { position: 'bottom' } } }
+      });
+      G.modalidad = new Chart($('#pv-g-modalidad'), {
+        type: 'bar',
+        data: { labels: [], datasets: [
+          { label: 'Asistieron', data: [], backgroundColor: '#10B981', borderRadius: 8, borderSkipped: false },
+          { label: 'No asistieron', data: [], backgroundColor: '#F43F5E', borderRadius: 8, borderSkipped: false },
+          { label: 'Pendientes', data: [], backgroundColor: 'rgba(0,178,227,.35)', borderRadius: 8, borderSkipped: false }
+        ] },
+        options: { scales: ejes(true), plugins: { legend: { position: 'top', align: 'end' } } }
+      });
+      const ctx = $('#pv-g-flujo').getContext('2d');
+      const gA = ctx.createLinearGradient(0, 0, 0, 270); gA.addColorStop(0, 'rgba(16,185,129,.45)'); gA.addColorStop(1, 'rgba(16,185,129,0)');
+      const gB = ctx.createLinearGradient(0, 0, 0, 270); gB.addColorStop(0, 'rgba(244,63,94,.35)'); gB.addColorStop(1, 'rgba(244,63,94,0)');
+      G.flujo = new Chart(ctx, {
+        type: 'line',
+        data: { labels: [], datasets: [
+          { label: 'Asistieron', data: [], borderColor: '#10B981', backgroundColor: gA, fill: true, cubicInterpolationMode: 'monotone', pointRadius: 4, pointHoverRadius: 7, pointBackgroundColor: '#10B981', borderWidth: 3 },
+          { label: 'No asistieron', data: [], borderColor: '#F43F5E', backgroundColor: gB, fill: true, cubicInterpolationMode: 'monotone', pointRadius: 4, pointHoverRadius: 7, pointBackgroundColor: '#F43F5E', borderWidth: 3 }
+        ] },
+        options: { scales: ejes(false), interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'top', align: 'end' } } }
+      });
+      G.motivos = new Chart($('#pv-g-motivos'), {
+        type: 'bar',
+        data: { labels: [], datasets: [{ label: 'Pacientes', data: [], backgroundColor: ['#F43F5E', '#FB7185', '#F97316', '#F59E0B', '#EAB308', '#A855F7', '#EC4899', '#64748B', '#0EA5E9', '#94A3B8'], borderRadius: 8, borderSkipped: false }] },
+        options: { indexAxis: 'y', scales: ejes(false, true), plugins: { legend: { display: false } } }
+      });
+      G.tecnicos = new Chart($('#pv-g-tecnicos'), {
+        type: 'bar',
+        data: { labels: [], datasets: [
+          { label: 'Asistieron', data: [], backgroundColor: '#10B981', borderRadius: 8, borderSkipped: false },
+          { label: 'No asistieron', data: [], backgroundColor: '#F43F5E', borderRadius: 8, borderSkipped: false }
+        ] },
+        options: { scales: ejes(true), plugins: { legend: { position: 'top', align: 'end' } } }
+      });
+    }
+    document.addEventListener('tema-cambiado', () => {
+      if (!PV.G.estado || typeof Chart === 'undefined') return;
+      const t = coloresPanel();
+      Chart.defaults.color = t.texto;
+      Object.values(PV.G).forEach(g => {
+        Object.values(g.options.scales || {}).forEach(sc => { if (sc.grid) sc.grid.color = t.rejilla; });
+        if (g.config.type === 'doughnut') g.data.datasets[0].borderColor = t.fondo;
+        g.update('none');
+      });
+    });
+
+    function partirEtiquetaPv(texto, max = 18) {
+      const lineas = [''];
+      String(texto).split(' ').forEach(p => {
+        if ((lineas[lineas.length - 1] + ' ' + p).trim().length > max) lineas.push(p);
+        else lineas[lineas.length - 1] = (lineas[lineas.length - 1] + ' ' + p).trim();
+      });
+      return lineas;
+    }
+
+    function pintarGraficasPanel(todas) {
+      const G = PV.G; if (!G.estado) return;
+      // Solo se redibuja si cambió algo (evita animaciones repetidas en cada aviso de Firebase).
+      const firma = (PV.sede || '*') + '|' + todas.map(c => c.id + c.estado + (c.tecnico || '')).join('|');
+      if (PV.firmaG === firma) return;
+      PV.firmaG = firma;
+      const procesada = (c) => c.estado === ESTADO.ASISTIO || c.estado === ESTADO.AUSENTE;
+      const n = (e) => todas.filter(c => c.estado === e).length;
+      const revision = n(ESTADO.REVISANDO);
+      G.estado.data.datasets[0].data = [n(ESTADO.ASISTIO), n(ESTADO.AUSENTE), todas.length - n(ESTADO.ASISTIO) - n(ESTADO.AUSENTE) - revision, revision];
+      G.estado.update();
+
+      const mods = [...new Set(todas.map(c => c.modalidad))].sort();
+      const porMod = (e, m) => todas.filter(c => c.modalidad === m && (e ? c.estado === e : !procesada(c))).length;
+      G.modalidad.data.labels = mods;
+      G.modalidad.data.datasets[0].data = mods.map(m => porMod(ESTADO.ASISTIO, m));
+      G.modalidad.data.datasets[1].data = mods.map(m => porMod(ESTADO.AUSENTE, m));
+      G.modalidad.data.datasets[2].data = mods.map(m => porMod(null, m));
+      G.modalidad.update();
+
+      const conHora = todas.filter(c => procesada(c) && c.ts);
+      const horas = conHora.map(c => new Date(c.ts).getHours());
+      const hMin = horas.length ? Math.min(...horas) : 7, hMax = horas.length ? Math.max(...horas) : 15;
+      const rango = []; for (let h = Math.min(hMin, 7); h <= Math.min(23, Math.max(hMax, hMin + 6)); h++) rango.push(h);
+      G.flujo.data.labels = rango.map(h => String(h).padStart(2, '0') + ':00');
+      G.flujo.data.datasets[0].data = rango.map(h => conHora.filter(c => c.estado === ESTADO.ASISTIO && new Date(c.ts).getHours() === h).length);
+      G.flujo.data.datasets[1].data = rango.map(h => conHora.filter(c => c.estado === ESTADO.AUSENTE && new Date(c.ts).getHours() === h).length);
+      G.flujo.update();
+
+      const motivos = {};
+      todas.filter(c => c.estado === ESTADO.AUSENTE).forEach(c => { const m = c.motivo || 'Sin motivo'; motivos[m] = (motivos[m] || 0) + 1; });
+      const ordenM = Object.keys(motivos).sort((a, b) => motivos[b] - motivos[a]);
+      G.motivos.data.labels = ordenM.length ? ordenM.map(m => partirEtiquetaPv(m)) : ['Sin inasistencias'];
+      G.motivos.data.datasets[0].data = ordenM.length ? ordenM.map(m => motivos[m]) : [0];
+      G.motivos.update();
+
+      const tecs = {};
+      todas.filter(procesada).forEach(c => { const t = c.tecnico || '—'; tecs[t] = tecs[t] || [0, 0]; tecs[t][c.estado === ESTADO.ASISTIO ? 0 : 1]++; });
+      const ordenT = Object.keys(tecs).sort((a, b) => (tecs[b][0] + tecs[b][1]) - (tecs[a][0] + tecs[a][1]));
+      G.tecnicos.data.labels = ordenT;
+      G.tecnicos.data.datasets[0].data = ordenT.map(t => tecs[t][0]);
+      G.tecnicos.data.datasets[1].data = ordenT.map(t => tecs[t][1]);
+      G.tecnicos.update();
+    }
+
+    function htmlEventoPanel(l) {
+      const tipo = { 'Asistió': ['bg-emerald-500', 'check', 'text-emerald-500', 'registró la asistencia de'], 'Ausente': ['bg-rose-500', 'x', 'text-rose-500', 'registró la inasistencia de'], 'Restauró': ['bg-cyan-500', 'undo-2', 'text-cyan-500', 'devolvió a la agenda a'], 'Deshizo': ['bg-amber-500', 'undo-2', 'text-amber-500', 'deshizo el registro de'], 'Trasladó': ['bg-violet-500', 'arrow-right-left', 'text-violet-500', 'trasladó a la otra sede a'], 'Recibió': ['bg-indigo-500', 'hand-helping', 'text-indigo-500', 'recibió el traslado de'] }[l.accion] || ['bg-slate-500', 'circle-dot', 'tenue', l.accion];
+      return `<div class="pv-evento"><span class="nodo ${tipo[0]} shadow-lg">${icono(tipo[1], 'w-3.5 h-3.5')}</span>
+        <div class="vidrio rounded-2xl p-3">
+          <div class="flex items-center gap-2 text-xs"><span class="font-black text-cyan-500 truncate">${esc(l.tecnico)}</span><span class="tenue num ml-auto">${horaDe(l.tiempo)}</span></div>
+          <p class="text-sm mt-1"><span class="tenue">${esc(tipo[3])}</span> <b class="uppercase">${esc(l.paciente)}</b> <span class="num text-xs tenue">· Exp. ${esc(l.expediente)}</span></p>
+          ${l.estudio ? `<p class="text-xs tenue mt-0.5">${esc(l.estudio)} · ${esc(l.modalidad || '')}</p>` : ''}
+          ${l.observacion ? `<p class="mt-1.5 text-xs ${tipo[2]} font-semibold">${esc(l.observacion)}</p>` : ''}
+        </div></div>`;
+    }
+    function pintarFeedPanel(animar) {
+      if (S.tab !== 'panel') return;
+      $('#pv-feed').innerHTML = PV.logs.slice(0, 15).map(htmlEventoPanel).join('') || '<p class="text-center tenue text-sm py-10">Esperando registros…</p>';
+      if (animar && PV.logs.length) gsap.from('#pv-feed > .pv-evento:first-child', { x: -24, opacity: 0, duration: .45, ease: 'back.out(1.6)', clearProps: 'transform,opacity' });
     }
 
     /* ── Pestaña: traslados ── */
