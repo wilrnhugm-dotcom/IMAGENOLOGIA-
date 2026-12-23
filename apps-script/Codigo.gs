@@ -167,8 +167,8 @@ function crearHoja_(ss, nombre, encabezados) {
   hoja.getRange(1, 1, 1, encabezados.length).setValues([encabezados])
     .setBackground('#10567F').setFontColor('#FFFFFF').setFontWeight('bold');
   hoja.setFrozenRows(1);
-  // Expediente/fechas/horas como texto: evita que Sheets los convierta.
-  hoja.getRange('B:B').setNumberFormat('@');
+  // ID/expediente/fechas/horas como texto: evita que Sheets los convierta en números.
+  hoja.getRange('A:B').setNumberFormat('@');
   hoja.getRange('H:I').setNumberFormat('@');
   return hoja;
 }
@@ -206,7 +206,7 @@ function registrarAgenda(token, filas) {
       if (existentes[clave]) { duplicados++; return; }
       existentes[clave] = true;
       var fila = new Array(ENCABEZADOS.length).fill('');
-      fila[C.ID] = Utilities.getUuid().replace(/-/g, '').slice(0, 16);
+      fila[C.ID] = nuevoId_();
       fila[C.EXPEDIENTE] = expediente;
       fila[C.PACIENTE] = limpiar_(p.paciente).toUpperCase();
       fila[C.UBICACION] = limpiar_(p.ubicacion);
@@ -224,7 +224,11 @@ function registrarAgenda(token, filas) {
       nuevas.push(fila);
     });
 
-    if (nuevas.length) hoja.getRange(hoja.getLastRow() + 1, 1, nuevas.length, ENCABEZADOS.length).setValues(nuevas);
+    if (nuevas.length) {
+      var desde = hoja.getLastRow() + 1;
+      hoja.getRange(desde, 1, nuevas.length, 1).setNumberFormat('@'); // el ID siempre como texto
+      hoja.getRange(desde, 1, nuevas.length, ENCABEZADOS.length).setValues(nuevas);
+    }
     var central = nuevas.filter(function (f) { return f[INICIO_EXTRA_AGENDA + X.SEDE] === 'CENTRAL'; }).length;
     var msg = 'Se cargaron ' + nuevas.length + ' pacientes (' + (nuevas.length - central) + ' a Fase 1 y ' + central + ' a Central).';
     if (duplicados) msg += ' Se omitieron ' + duplicados + ' citas que ya estaban cargadas.';
@@ -272,7 +276,40 @@ function sedeValida_(s) { return s === 'CENTRAL' || s === 'F1' ? s : ''; }
 /** Agenda completa del turno actual (todas las citas con su estado). */
 function obtenerAgenda(token) {
   sesion_(token);
+  repararIds_();
   return agenda_();
+}
+
+/**
+ * ID nuevo para una cita. Empieza con letra para que Google Sheets nunca lo
+ * convierta en número (un ID como "3520695781324e60" Sheets lo leía como
+ * 3.52e+72; con el punto, Firebase no acepta la ruta y el paciente se trababa).
+ */
+function nuevoId_() {
+  return 'c' + Utilities.getUuid().replace(/-/g, '').slice(0, 15);
+}
+
+/** Corrige los IDs de la agenda que Sheets convirtió en número o que traen caracteres no válidos. */
+function repararIds_() {
+  var hoja = hojaAgenda_();
+  var n = hoja.getLastRow() - 1;
+  if (n < 1) return;
+  var rango = hoja.getRange(2, 1, n, 1);
+  var ids = rango.getValues();
+  var malos = ids.some(function (f) { return f[0] !== '' && (typeof f[0] !== 'string' || !/^[A-Za-z0-9_-]+$/.test(f[0])); });
+  if (!malos) return;
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    ids = rango.getValues(); // se relee ya con el candado
+    ids.forEach(function (f) {
+      if (f[0] !== '' && (typeof f[0] !== 'string' || !/^[A-Za-z0-9_-]+$/.test(f[0]))) f[0] = nuevoId_();
+    });
+    rango.setNumberFormat('@');
+    rango.setValues(ids);
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function agenda_() {
