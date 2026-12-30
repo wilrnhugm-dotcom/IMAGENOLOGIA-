@@ -696,7 +696,7 @@
     function escucharFirebase() {
       iniciarTraslados(opcionesTraslados());
       db.ref('pacientes_hoy').on('value', s => { S.vivo = s.val() || {}; actualizarTodo(); });
-      db.ref('conexiones').on('value', s => { S.conexiones = s.val() || {}; pintarTecnicos(); });
+      db.ref('conexiones').on('value', s => { S.conexiones = s.val() || {}; pintarTecnicos(); pintarSedes(citas()); });
       db.ref('sistema/recargar').on('value', s => { if (s.val()) cargarAgenda(); });
       db.ref('logs').on('value', s => { if (!s.exists()) { S.logs = []; pintarActividad(); } });
       db.ref('logs').limitToLast(150).on('child_added', s => {
