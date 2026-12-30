@@ -33,8 +33,56 @@
     },
     "sistema": {
       ".read": true,
-      "recargar": { ".write": true, ".validate": "newData.isNumber()" },
-      "permisos": { ".write": true, ".validate": "newData.isNumber()" }
+      "recargar": {
+        ".write": true,
+        ".validate": "newData.isNumber()"
+      },
+      "permisos": {
+        ".write": true,
+        ".validate": "newData.isNumber()"
+      }
+    },
+    "nejapa": {
+      "pacientes_hoy": {
+        ".read": true,
+        ".write": "!newData.exists()",
+        "$id": {
+          ".write": true,
+          ".validate": "newData.child('estado').val() == 'Pendiente' || newData.child('estado').val() == 'Revisando' || newData.child('estado').val() == 'Asistió' || newData.child('estado').val() == 'Ausente'"
+        }
+      },
+      "logs": {
+        ".read": true,
+        ".write": "!newData.exists()",
+        "$log": {
+          ".write": "!data.exists() || !newData.exists()"
+        }
+      },
+      "traslados": {
+        ".read": true,
+        ".write": "!newData.exists()",
+        "$id": {
+          ".write": true,
+          ".validate": "!newData.exists() || newData.child('a').val() == 'GENERAL'"
+        }
+      },
+      "conexiones": {
+        ".read": true,
+        "$tecnico": {
+          ".write": true
+        }
+      },
+      "sistema": {
+        ".read": true,
+        "recargar": {
+          ".write": true,
+          ".validate": "newData.isNumber()"
+        },
+        "permisos": {
+          ".write": true,
+          ".validate": "newData.isNumber()"
+        }
+      }
     }
   }
 }

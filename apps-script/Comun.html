@@ -5,7 +5,12 @@
 
   const FIREBASE_CONFIG = { databaseURL: 'https://imagenologia-ugm-default-rtdb.firebaseio.com/' };
   if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+  /* Hospital de Nejapa: TODO lo de esta plataforma vive en la carpeta "nejapa/" de
+     Firebase, así nunca se cruza con los datos del Hospital Rosales (misma base). */
+  const RAIZ_FIREBASE = 'nejapa/';
   const db = firebase.database();
+  const _refOriginal = db.ref.bind(db);
+  db.ref = (ruta) => _refOriginal(!ruta || String(ruta).startsWith('.info') ? ruta : RAIZ_FIREBASE + ruta);
 
   const ESTADO = { PENDIENTE: 'Pendiente', ASISTIO: 'Asistió', AUSENTE: 'Ausente', REVISANDO: 'Revisando' };
 
@@ -39,25 +44,21 @@
   const iconoMotivo = (m) => (MOTIVOS.find(x => x.valor === m) || MOTIVOS[MOTIVOS.length - 1]).icono;
 
   /* ── Sedes ────────────────────────────────────────────────────────────
-     En Imagenología Central (Fase 2) SOLO se reciben los estudios de:
-       · Resonancia Magnética GE ARTIST   · SIEMENS LUMINOS
-     EXCEPCIÓN: el "SIEMENS LUMINOS DRF MAX" está en Fase 1 (siempre).
-     Todo lo demás se atiende en Imagenología Fase 1.
-     (La misma regla está en Codigo.gs → EQUIPOS_CENTRAL). */
-  const EQUIPOS_CENTRAL = /ARTIST|LUMINOS/;
-  const EQUIPOS_SIEMPRE_F1 = /DRF\W*MAX/;   // Siemens Luminos DRF MAX → Fase 1
+     Hospital de Nejapa: una sola sede, Imagenología General. Todas las citas van ahí.
+     (La misma lista está en Codigo.gs → SEDES. Con dos o más sedes se activan
+      solos el selector de sede y los traslados.) */
   const SEDES = {
-    F1:      { nombre: 'Imagenología Fase 1',  corto: 'Fase 1',  sub: 'Torre · todos los demás equipos (incluye Luminos DRF Max)', icono: 'building-2', color: '#00B2E3', grad: 'linear-gradient(135deg,#22D3EE,#0284C7)' },
-    CENTRAL: { nombre: 'Imagenología Central', corto: 'Central', sub: 'Fase 2 · solo RM GE Artist y Siemens Luminos', icono: 'hospital', color: '#8B5CF6', grad: 'linear-gradient(135deg,#A78BFA,#4F46E5)' }
+    GENERAL: { nombre: 'Imagenología General', corto: 'General', sub: 'Hospital de Nejapa · todos los equipos', icono: 'hospital', color: '#00B2E3', grad: 'linear-gradient(135deg,#22D3EE,#0E5A80)' }
   };
-  const otraSede = (s) => s === 'CENTRAL' ? 'F1' : 'CENTRAL';
-  /** Sede que le toca a la cita según su equipo. */
-  function sedeDe(c) {
-    const t = sinAcentos([c.equipo, c.estudio].join(' ')).toUpperCase();
-    return EQUIPOS_CENTRAL.test(t) && !EQUIPOS_SIEMPRE_F1.test(t) ? 'CENTRAL' : 'F1';
-  }
+  const LISTA_SEDES = Object.keys(SEDES);
+  const SEDE_UNICA = LISTA_SEDES.length === 1 ? LISTA_SEDES[0] : null;
+  const otraSede = (s) => LISTA_SEDES.find(k => k !== s) || s;
+  /** Sede que le toca a la cita (Nejapa: siempre la general). */
+  function sedeDe(c) { return LISTA_SEDES[0]; }
+  // Con una sola sede se ocultan selector de sede y traslados (ver Estilos: .una-sede).
+  if (SEDE_UNICA) document.documentElement.classList.add('una-sede');
   function insigniaSede(s, extra = '') {
-    const d = SEDES[s]; if (!d) return '';
+    const d = SEDES[s]; if (!d || SEDE_UNICA) return ''; // con una sola sede no hace falta la etiqueta
     return `<span class="insignia ${extra}" style="background:${d.color}22;color:${d.color}">${icono(d.icono, 'w-3 h-3')} ${d.corto}</span>`;
   }
   /** "2026-12-20 10:15:00" o un timestamp → "10:15" */

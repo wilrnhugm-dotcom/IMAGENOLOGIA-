@@ -159,4 +159,8 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   }
+  /* Hospital de Nejapa: una sola sede → sin selector de sede ni traslados */
+  .una-sede .solo-multisede { display: none !important; }
+  .una-sede #pestanas.grid-cols-4 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .una-sede #pv-sedes, .una-sede #panel-sedes { grid-template-columns: minmax(0, 1fr) !important; }
 </style>

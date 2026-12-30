@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  *  UNIDAD DE GESTIÓN MÉDICA · IMAGENOLOGÍA
- *  Nuevo Hospital Rosales · Red Nacional de Hospitales
+ *  Hospital de Nejapa · Red Nacional de Hospitales
  * ----------------------------------------------------------------------------
  *  Backend (Google Apps Script) del sistema de control de asistencia de
  *  pacientes a estudios de imagenología.
@@ -19,7 +19,7 @@
  */
 
 var CONFIG = {
-  APP_NOMBRE: 'Imagenología · UGM',
+  APP_NOMBRE: 'Imagenología · Hospital de Nejapa',
   HOJA_AGENDA: 'Asistencia_Diaria',
   HOJA_HISTORIAL: 'Historial',
   HOJA_ACCESOS: 'Accesos',          // códigos de acceso de técnicos y supervisores
@@ -29,17 +29,17 @@ var CONFIG = {
 };
 
 /**
- * SEDES DE IMAGENOLOGÍA
- * En Imagenología Central (Fase 2) SOLO se reciben los estudios de estos equipos:
- *   · Resonancia Magnética GE ARTIST
- *   · SIEMENS LUMINOS
- * EXCEPCIÓN: el "SIEMENS LUMINOS DRF MAX" está en Fase 1 (siempre).
- * Todo lo demás se atiende en Imagenología Fase 1.
- * Si cambia el nombre con que el Excel trae el equipo, se ajusta aquí y en Comun.html.
+ * SEDES DE IMAGENOLOGÍA · HOSPITAL DE NEJAPA
+ * Nejapa tiene UNA sola sede: Imagenología General. Todas las citas van ahí.
+ * (Si algún día se agrega otra sede, se añade aquí y en Comun.html → SEDES;
+ *  con dos o más sedes se activan solos los traslados entre sedes.)
  */
-var SEDES = { F1: 'Imagenología Fase 1', CENTRAL: 'Imagenología Central (Fase 2)' };
-var EQUIPOS_CENTRAL = /ARTIST|LUMINOS/;
-var EQUIPOS_SIEMPRE_F1 = /DRF\W*MAX/;   // Siemens Luminos DRF MAX → Fase 1
+var SEDES = { GENERAL: 'Imagenología General' };
+var SEDE_PRINCIPAL = 'GENERAL';
+
+// Ícono de la pestaña del navegador (logo de la Red Nacional de Hospitales · Nejapa).
+// Se sirve desde GitHub (rama "nejapa"); Apps Script solo acepta una URL para el ícono.
+var FAVICON_URL = 'https://raw.githubusercontent.com/wilrnhugm-dotcom/imagenologia-/nejapa/assets/favicon-nejapa.png';
 
 // Orden de columnas de la agenda. NO cambiar el orden sin migrar las hojas.
 var ENCABEZADOS_BASE = [
@@ -89,12 +89,12 @@ function doGet(e) {
   asegurarHojas_();
   var vista = (e && e.parameter && e.parameter.vista) || 'tecnico';
   var archivo = vista === 'supervisor' ? 'Supervisor' : 'Tecnico';
-  var titulo = vista === 'supervisor' ? 'Radar Imagenología · UGM' : 'Control de Pacientes · Imagenología';
+  var titulo = vista === 'supervisor' ? 'Radar Imagenología · Hospital de Nejapa' : 'Control de Pacientes · Imagenología Nejapa';
   return HtmlService.createTemplateFromFile(archivo)
     .evaluate()
     .setTitle(titulo)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
-    .setFaviconUrl('https://www.gstatic.com/images/icons/material/system/2x/local_hospital_black_48dp.png')
+    .setFaviconUrl(FAVICON_URL)
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
@@ -175,6 +175,22 @@ function crearHoja_(ss, nombre, encabezados) {
 
 function hojaAgenda_() { return asegurarHojas_(); }
 
+/**
+ * INSTALACIÓN (Hospital de Nejapa) · ejecútala UNA vez desde el editor:
+ * pide los permisos y crea las hojas Asistencia_Diaria, Historial y Accesos.
+ */
+function instalarNejapa() {
+  asegurarHojas_();
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  ['Hoja 1', 'Sheet1', 'Hoja1'].forEach(function (n) {
+    var h = ss.getSheetByName(n);
+    if (h && ss.getSheets().length > 1 && h.getLastRow() === 0) ss.deleteSheet(h);
+  });
+  // Solo para que Apps Script pida desde ya el permiso que usa el reporte en Excel.
+  if (false) UrlFetchApp.fetch('https://www.google.com');
+  Logger.log('Listo: hojas creadas en "' + ss.getName() + '". Ahora implementa como aplicación web.');
+}
+
 function leerFilas_(hoja, columnas) {
   var ultima = hoja.getLastRow();
   if (ultima < 2) return [];
@@ -229,8 +245,7 @@ function registrarAgenda(token, filas) {
       hoja.getRange(desde, 1, nuevas.length, 1).setNumberFormat('@'); // el ID siempre como texto
       hoja.getRange(desde, 1, nuevas.length, ENCABEZADOS.length).setValues(nuevas);
     }
-    var central = nuevas.filter(function (f) { return f[INICIO_EXTRA_AGENDA + X.SEDE] === 'CENTRAL'; }).length;
-    var msg = 'Se cargaron ' + nuevas.length + ' pacientes (' + (nuevas.length - central) + ' a Fase 1 y ' + central + ' a Central).';
+    var msg = 'Se cargaron ' + nuevas.length + ' pacientes a ' + SEDES[SEDE_PRINCIPAL] + '.';
     if (duplicados) msg += ' Se omitieron ' + duplicados + ' citas que ya estaban cargadas.';
     return { exito: true, mensaje: msg, insertados: nuevas.length, duplicados: duplicados };
   } catch (err) {
@@ -261,13 +276,12 @@ function detectarModalidad_(texto) {
   return 'OTROS';
 }
 
-/** Sede donde se realiza el estudio: Central solo para GE ARTIST y SIEMENS LUMINOS. */
+/** Sede donde se realiza el estudio (Nejapa: siempre Imagenología General). */
 function sedeDe_(equipo, estudio) {
-  var t = quitarAcentos_(String(equipo || '') + ' ' + String(estudio || '')).toUpperCase();
-  return EQUIPOS_CENTRAL.test(t) && !EQUIPOS_SIEMPRE_F1.test(t) ? 'CENTRAL' : 'F1';
+  return SEDE_PRINCIPAL; // Nejapa: una sola sede
 }
 
-function sedeValida_(s) { return s === 'CENTRAL' || s === 'F1' ? s : ''; }
+function sedeValida_(s) { return SEDES.hasOwnProperty(s) ? s : ''; }
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  CONSULTAS
@@ -409,7 +423,7 @@ function restaurarPaciente(token, id) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  TRASLADOS ENTRE SEDES (Fase 1 ⇄ Central)
+//  TRASLADOS ENTRE SEDES (solo si hay dos o más sedes)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -418,6 +432,7 @@ function restaurarPaciente(token, id) {
  */
 function trasladarPaciente(token, id, destino, area, motivo, justificacion) {
   var yo = sesion_(token);
+  if (Object.keys(SEDES).length < 2) return { exito: false, mensaje: 'Hospital de Nejapa tiene una sola sede de Imagenología: no hay traslados entre sedes.' };
   destino = sedeValida_(destino);
   motivo = limpiar_(motivo);
   justificacion = limpiar_(justificacion);
@@ -558,7 +573,7 @@ function generarReporteExcel(token, filas, info) {
   // ── Resumen ──
   var r = ss.getSheets()[0];
   r.setName('Resumen');
-  r.getRange('A1:F1').merge().setValue('NUEVO HOSPITAL ROSALES · RED NACIONAL DE HOSPITALES')
+  r.getRange('A1:F1').merge().setValue('HOSPITAL DE NEJAPA · RED NACIONAL DE HOSPITALES')
     .setFontWeight('bold').setFontColor('#FFFFFF').setBackground(AZUL).setHorizontalAlignment('center').setFontSize(13);
   r.getRange('A2:F2').merge().setValue('Reporte de asistencia · Imagenología · ' + (info.titulo || 'Turno actual'))
     .setFontColor('#FFFFFF').setBackground(CIAN).setHorizontalAlignment('center').setFontWeight('bold');
@@ -609,9 +624,9 @@ function generarReporteExcel(token, filas, info) {
   r.getRange(filaMot + 1, 3, tablaMot.length - 1, 1).setNumberFormat('0.0%');
   estiloTabla_(r.getRange(filaMot, 1, tablaMot.length, 3), '#BE123C');
 
-  // Por sede (Fase 1 / Central) y traslados
+  // Por sede y traslados
   var tablaSede = [['Sede', 'Citas', 'Asistieron', 'No asistieron', 'Pendientes', 'Recibidos por traslado']];
-  ['F1', 'CENTRAL'].forEach(function (s) {
+  Object.keys(SEDES).forEach(function (s) {
     var de = filas.filter(function (p) { return (p.sedeActual || p.sede) === s; });
     tablaSede.push([SEDES[s], de.length,
       de.filter(function (p) { return p.estado === ESTADOS.ASISTIO; }).length,
@@ -639,7 +654,7 @@ function generarReporteExcel(token, filas, info) {
   }
 
   // ── Detalle ──
-  var nombreSede = function (s) { return s === 'CENTRAL' ? 'Central' : s === 'F1' ? 'Fase 1' : ''; };
+  var nombreSede = function (s) { return SEDES[s] || ''; };
   var columnas = ['Expediente', 'Paciente', 'Estudio', 'Modalidad', 'Equipo', 'Sede', 'Ubicación', 'Fecha cita', 'Hora cita', 'Técnico', 'Registrado'];
   var base = function (p) { return [p.expediente, p.paciente, p.estudio, p.modalidad, p.equipo, nombreSede(p.sedeActual || p.sede) + (p.trDe ? ' (trasladado)' : ''), p.ubicacion, p.fecha, p.hora, p.tecnico, p.registrado]; };
   hojaDetalle_(ss, 'Asistieron', columnas, asistio.map(base), '#059669');

@@ -1,6 +1,16 @@
-# Imagenología · UGM — Control de asistencia de pacientes
+# Imagenología · Control de asistencia de pacientes — HOSPITAL DE NEJAPA
 
-**Nuevo Hospital Rosales · Red Nacional de Hospitales**
+> **Rama `nejapa`**: versión adaptada para el **Hospital de Nejapa** (la rama `main` sigue siendo la del Hospital Rosales).
+>
+> - Una sola sede: **Imagenología General** (sin selector de sede ni traslados; se activan solos si se agrega otra sede en `SEDES`).
+> - Mismo Firebase que Rosales, pero todo vive en la carpeta **`nejapa/`** (ver `firebase/database.rules.json`, bloque `"nejapa"`).
+> - Google Sheet propio y separado. Instalación: pegar `apps-script/` en el Apps Script del Sheet, ejecutar **`instalarNejapa`** e implementar como aplicación web.
+> - Logo oficial de la Red Nacional de Hospitales · Hospital de Nejapa y su ícono de pestaña (`assets/favicon-nejapa.png`).
+> - Agenda de prueba (pacientes ficticios): `assets/Agenda_Imagenologia_Nejapa_PRUEBA.xlsx`.
+
+---
+
+**Versión original: Nuevo Hospital Rosales · Red Nacional de Hospitales**
 
 Plataforma web (Google Apps Script + Google Sheets + Firebase Realtime Database) para llevar el control de los pacientes que vienen a sus estudios de imagenología:
 

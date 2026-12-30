@@ -85,11 +85,9 @@
     <div id="caja-login" class="vidrio borde-brillo rounded-[2rem] w-full max-w-md p-8 sm:p-10 relative overflow-hidden">
       <div class="absolute -top-24 -right-24 w-64 h-64 rounded-full bg-cyan-400/20 blur-3xl"></div>
       <div class="relative">
-        <div class="flex items-center justify-between mb-8">
-          <img src="<?!= include('LogoHospital') ?>" alt="Nuevo Hospital Rosales" class="h-14 dark:hidden">
-          <img src="<?!= include('LogoHospitalBlanco') ?>" alt="Nuevo Hospital Rosales" class="h-14 hidden dark:block">
-          <img src="<?!= include('Escudo') ?>" alt="" class="h-12 dark:hidden">
-          <img src="<?!= include('EscudoBlanco') ?>" alt="" class="h-12 hidden dark:block opacity-80">
+        <div class="flex items-center justify-center mb-8">
+          <img src="<?!= include('LogoHospital') ?>" alt="Red Nacional de Hospitales · Hospital de Nejapa" class="h-20 dark:hidden">
+          <img src="<?!= include('LogoHospitalBlanco') ?>" alt="Red Nacional de Hospitales · Hospital de Nejapa" class="h-20 hidden dark:block">
         </div>
         <p class="login-anim text-xs font-bold tracking-[.3em] uppercase text-cyan-500">Imagenología · UGM</p>
         <h1 class="login-anim font-display text-3xl sm:text-4xl font-black mt-2 leading-tight">Iniciar <span class="texto-gradiente">turno</span></h1>
@@ -105,9 +103,9 @@
         </div>
         <p id="error-login" class="login-anim error-login mt-2"></p>
 
-        <label class="login-anim block mt-3 text-xs font-bold uppercase tracking-widest tenue">¿En qué sede estás trabajando? <span class="normal-case tracking-normal font-bold text-rose-500">(obligatorio)</span></label>
-        <div id="login-sedes" class="login-anim grid grid-cols-2 gap-2 mt-2"></div>
-        <p class="login-anim text-[11px] tenue mt-1.5">Solo te llegarán las alertas de traslado de tu sede.</p>
+        <label class="login-anim solo-multisede block mt-3 text-xs font-bold uppercase tracking-widest tenue">¿En qué sede estás trabajando? <span class="normal-case tracking-normal font-bold text-rose-500">(obligatorio)</span></label>
+        <div id="login-sedes" class="login-anim solo-multisede grid grid-cols-2 gap-2 mt-2"></div>
+        <p class="login-anim solo-multisede text-[11px] tenue mt-1.5">Solo te llegarán las alertas de traslado de tu sede.</p>
 
         <label class="login-anim block mt-5 text-xs font-bold uppercase tracking-widest tenue">Mi sala / equipo <span class="normal-case tracking-normal font-medium">(opcional)</span></label>
         <div id="login-salas" class="login-anim flex flex-wrap gap-2 mt-2"></div>
@@ -126,8 +124,8 @@
     <header id="cabecera" class="sticky top-0 z-30 px-3 sm:px-5 pt-3">
       <div class="vidrio rounded-2xl px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-3">
         <div class="flex items-center gap-3 shrink-0">
-          <img src="<?!= include('LogoHospital') ?>" alt="Nuevo Hospital Rosales" class="h-9 sm:h-10 dark:hidden">
-          <img src="<?!= include('LogoHospitalBlanco') ?>" alt="Nuevo Hospital Rosales" class="h-9 sm:h-10 hidden dark:block">
+          <img src="<?!= include('LogoHospital') ?>" alt="Red Nacional de Hospitales · Hospital de Nejapa" class="h-10 sm:h-11 dark:hidden">
+          <img src="<?!= include('LogoHospitalBlanco') ?>" alt="Red Nacional de Hospitales · Hospital de Nejapa" class="h-10 sm:h-11 hidden dark:block">
           <div class="hidden md:block w-px h-9 bg-gradient-to-b from-transparent via-cyan-500/40 to-transparent"></div>
           <div class="hidden md:block">
             <p class="font-display font-extrabold text-sm leading-tight">Control de Pacientes</p>
@@ -163,7 +161,7 @@
               <p id="nombre-tecnico" class="text-sm font-bold max-w-[140px] truncate"></p>
               <p id="sala-tecnico" class="text-[11px] tenue font-semibold"></p>
             </div>
-            <button id="btn-sede" class="btn !py-2 !px-3 !rounded-full text-white text-xs" title="Cambiar de sede"></button>
+            <button id="btn-sede" class="solo-multisede btn !py-2 !px-3 !rounded-full text-white text-xs" title="Cambiar de sede"></button>
             <button id="btn-salir" class="btn btn-fantasma !p-2 !rounded-full" title="Cerrar turno en este dispositivo"><i data-lucide="log-out" class="w-4 h-4"></i></button>
           </div>
         </div>
@@ -208,7 +206,7 @@
         <div id="pestanas-ind"></div>
         <button type="button" class="pestana-t activa" data-tab="pacientes"><i data-lucide="users" class="w-4 h-4 shrink-0"></i><span class="hidden sm:inline">Pacientes</span><span id="cuenta-pac" class="cuenta">0</span></button>
         <button type="button" class="pestana-t" data-tab="equipos"><i data-lucide="monitor-check" class="w-4 h-4 shrink-0"></i><span class="hidden sm:inline">Uso de equipos</span></button>
-        <button type="button" class="pestana-t" data-tab="traslados"><i data-lucide="arrow-right-left" class="w-4 h-4"></i><span class="hidden sm:inline">Traslados</span><span id="cuenta-tr" class="cuenta">0</span></button>
+        <button type="button" class="pestana-t solo-multisede" data-tab="traslados"><i data-lucide="arrow-right-left" class="w-4 h-4"></i><span class="hidden sm:inline">Traslados</span><span id="cuenta-tr" class="cuenta">0</span></button>
         <button type="button" class="pestana-t" data-tab="panel"><i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i><span class="hidden sm:inline">Panel en vivo</span></button>
       </div>
     </section>
@@ -252,7 +250,7 @@
           <h2 class="font-display font-black text-xl leading-tight">Panel en <span class="texto-gradiente">vivo</span></h2>
           <p class="text-xs tenue">Asistencia de pacientes en tiempo real · solo para consulta</p>
         </div>
-        <div id="pv-filtro" class="pv-seg"></div>
+        <div id="pv-filtro" class="pv-seg solo-multisede"></div>
       </div>
 
       <div class="grid grid-cols-2 xl:grid-cols-[1.35fr_1fr_1fr_1fr_1fr] gap-4">
@@ -516,7 +514,7 @@
       nombre: '',
       clave: '',
       sala: 'TODAS',       // filtro de modalidad
-      sede: null,          // F1 o CENTRAL: se elige al entrar (decide qué alertas le llegan)
+      sede: SEDE_UNICA,    // con varias sedes se elige al entrar (decide qué alertas le llegan)
       tab: 'pacientes',
       texto: '',
       orden: 'hora',
@@ -544,12 +542,12 @@
       $('#input-codigo').focus();
     });
 
-    /* ── Sede (Fase 1 / Central): la decide el EQUIPO de la cita ─────────── */
+    /* ── Sede (Nejapa: una sola, Imagenología General) ─────────── */
     function textoUbicacion() { return (S.sede ? SEDES[S.sede].nombre : '') + ' · ' + (S.sala === 'TODAS' ? 'todas las salas' : S.sala); }
     const deMiSede = (lista) => lista.filter(c => c.sedeActual === S.sede);
 
     function pintarSedesLogin() {
-      $('#login-sedes').innerHTML = ['F1', 'CENTRAL'].map(k => {
+      $('#login-sedes').innerHTML = LISTA_SEDES.map(k => {
         const d = SEDES[k], activo = S.sede === k;
         return `<button type="button" data-sede="${k}" class="sede-opcion ${activo ? 'activo' : ''}" style="${activo ? 'background:' + d.grad : ''}">
           <span class="ic" style="background:${d.color}22;color:${d.color}">${icono(d.icono, 'w-5 h-5')}</span>
@@ -685,7 +683,7 @@
       const codigo = $('#input-codigo').value.trim();
       if (codigo.length < 4) return errorLogin('Escribe tu código de acceso.');
       if (!S.sede) {
-        $('#error-login').textContent = 'Elige en qué sede estás trabajando (Fase 1 o Central).';
+        $('#error-login').textContent = 'Elige en qué sede estás trabajando.';
         return gsap.fromTo('#login-sedes', { x: -12 }, { x: 0, duration: .55, ease: 'elastic.out(1, .3)' });
       }
       const btn = $('#btn-entrar'), html = btn.innerHTML;
@@ -750,7 +748,7 @@
       limpiarCarga();
       aplicarPermisos({}, false);
       Object.assign(SESION, { token: null, nombre: '', rol: '', codigo: '' });
-      Object.assign(S, { listo: false, agenda: [], vivo: {}, nombre: '', clave: '', texto: '', sede: null });
+      Object.assign(S, { listo: false, agenda: [], vivo: {}, nombre: '', clave: '', texto: '', sede: SEDE_UNICA });
       pintarSedesLogin();
       delete $('#equipos-cont').dataset.firma;
       if ($('#modal-ausencia').classList.contains('abierto')) cerrarAusencia(false);
@@ -1002,7 +1000,7 @@
           <div class="grid grid-cols-2 gap-3 mt-5 pt-4 border-t" style="border-color:var(--borde)">
             <button data-accion="asistio" class="btn btn-exito !py-3">${icono('check', 'w-5 h-5')} Asistió</button>
             <button data-accion="ausente" class="btn !py-3 border border-rose-500/40 text-rose-500 hover:bg-rose-500 hover:text-white">${icono('x', 'w-5 h-5')} No asistió</button>
-            <button data-accion="trasladar" class="btn col-span-2 !py-2 text-xs border border-violet-500/40 text-violet-500 hover:bg-violet-500 hover:text-white">${icono('arrow-right-left', 'w-4 h-4')} Enviar a ${SEDES[otraSede(S.sede)].corto}</button>
+            ${SEDE_UNICA ? '' : `<button data-accion="trasladar" class="btn col-span-2 !py-2 text-xs border border-violet-500/40 text-violet-500 hover:bg-violet-500 hover:text-white">${icono('arrow-right-left', 'w-4 h-4')} Enviar a ${SEDES[otraSede(S.sede)].corto}</button>`}
           </div>
         </div>
         <div class="velo absolute inset-0 items-center justify-center flex-col gap-2 text-center p-6">
@@ -1112,7 +1110,7 @@
     }
 
     function pintarFiltroPanel() {
-      const ops = [['', 'Ambas', 'layers', 'linear-gradient(135deg,#00B2E3,#10567F)'], ['F1', 'Fase 1', SEDES.F1.icono, SEDES.F1.grad], ['CENTRAL', 'Central', SEDES.CENTRAL.icono, SEDES.CENTRAL.grad]];
+      const ops = [['', 'Todas', 'layers', 'linear-gradient(135deg,#00B2E3,#10567F)']].concat(LISTA_SEDES.map(k => [k, SEDES[k].corto, SEDES[k].icono, SEDES[k].grad]));
       $('#pv-filtro').innerHTML = ops.map(([v, t, ic, g]) => `<button type="button" data-pv="${v}" class="${PV.sede === v ? 'activo' : ''}" style="${PV.sede === v ? 'background:' + g : ''}">${icono(ic, 'w-3.5 h-3.5')} ${t}</button>`).join('');
     }
     $('#pv-filtro').addEventListener('click', (e) => {
@@ -1175,7 +1173,7 @@
 
     function pintarSedesPanel(todas) {
       const hecha = (c) => c.estado === ESTADO.ASISTIO || c.estado === ESTADO.AUSENTE;
-      const html = ['F1', 'CENTRAL'].map(k => {
+      const html = LISTA_SEDES.map(k => {
         const d = SEDES[k], de = todas.filter(c => c.sedeActual === k);
         const asi = de.filter(c => c.estado === ESTADO.ASISTIO).length, aus = de.filter(c => c.estado === ESTADO.AUSENTE).length;
         const pen = de.length - asi - aus, pct = de.length ? Math.round((asi + aus) / de.length * 100) : 0;
@@ -1196,7 +1194,7 @@
             <div><p class="num font-display font-black text-2xl text-amber-500">${pen}</p><p class="text-[10px] font-bold uppercase tracking-wider tenue">Pendientes</p></div>
           </div>
           <div class="relative h-2 rounded-full mt-4 overflow-hidden" style="background:${d.color}22"><div class="h-full rounded-full" style="width:${pct}%;background:${d.grad}"></div></div>
-          <div class="relative flex items-center justify-between text-xs mt-2 tenue font-semibold"><span>${pct}% registrado</span><span>${icono('log-in', 'w-3 h-3 inline')} ${entran} recibidos · ${icono('log-out', 'w-3 h-3 inline')} ${salen} enviados</span></div>
+          <div class="relative flex items-center justify-between text-xs mt-2 tenue font-semibold"><span>${pct}% registrado</span><span class="solo-multisede">${icono('log-in', 'w-3 h-3 inline')} ${entran} recibidos · ${icono('log-out', 'w-3 h-3 inline')} ${salen} enviados</span></div>
         </div>`;
       }).join('');
       const cont = $('#pv-sedes');
